@@ -1,6 +1,6 @@
 # Mission 18 — Préparation de la validation réelle du SpeedTest LibreSpeed
 
-Date de préparation : 2026-11-23.  
+Date de préparation : 2026-11-23 (mise à jour préflight & loopback : 2026-12-04).  
 Branche : `feature/mission-18-librespeed-field-validation`.  
 Statut : **plan prêt, aucune exposition réseau ni benchmark réel effectué**.  
 Autorisation requise avant exécution : ouverture LAN temporaire protégée + **un seul** benchmark.
@@ -33,27 +33,27 @@ Aucune opération destructive (`clean`, `reset --hard`, suppression de `assets/`
 
 ## 2. Versions et topologie
 
-Relevé du 2026-11-23. Les adresses DHCP doivent être re-relevées le jour J ; ce ne sont pas des valeurs permanentes.
+Relevé du 2026-12-04 (les adresses DHCP doivent être re-relevées le jour J).
 
 | Composant | Valeur relevée |
 |---|---|
-| Interface LAN Ubuntu | `wlp58s0`, `192.168.1.174/24` |
-| Route par défaut Ubuntu | via `192.168.1.1` dev `wlp58s0` |
-| Docker | 29.9.3, backend `iptables`, userland proxy actif |
-| Image LibreSpeed | `ghcr.io/librespeed/speedtest:6.3.1` (`sha256:bc34bf69b6c1…`), PHP 8.5.12 |
+| Interface LAN Ubuntu | `wlp0s20f3`, `192.168.1.166/24` (remplace `wlp58s0` / `.174` de la M16) |
+| Route par défaut Ubuntu | via `192.168.1.1` dev `wlp0s20f3` |
+| Docker | 29.1.3, backend `iptables`, userland proxy actif |
+| Image LibreSpeed | `ghcr.io/librespeed/speedtest:6.3.1` (`sha256:bc34bf69b6c1…`), Apache 2.4.69 + PHP 8.5.12 (`post_max_size=32M`, `max_input_time=-1`) |
 | Image Caddy | `caddy:2-alpine`, Caddy 2.11.9 (`sha256:78bd35025c7b…`) |
 | Profil compose | `wifiadmin-librespeed-local`, services `speedtest` + `caddy` |
 | Backend | `MODE=backend`, `TELEMETRY=false`, `DISABLE_IPINFO=true`, `WEBPORT=8080`, publication par défaut `127.0.0.1:8280:8080` |
 | Caddy | `:8443`, certificat local, `reverse_proxy speedtest:8080`, log `stdout` format `console` |
 | Publication LAN par défaut | `192.168.1.174:8443:8443` **commentée** dans `compose.yaml` |
-| Certificat serveur | `CN=localhost`, SAN `IP:127.0.0.1`, `IP:192.168.1.174`, `DNS:localhost`, valide jusqu'au 2027-02-06 |
+| Certificat serveur | `CN=localhost`, SAN `IP:127.0.0.1`, `IP:192.168.1.174`, `DNS:localhost`, valide jusqu'au 2027-02-06 (**à régénérer pour `192.168.1.166` avant exposition LAN**) |
 | UFW | désactivé (`ENABLED=no`) — aucun secours |
-| Pixel | Pixel 7 Pro, Android 17, ADB `2B091FDH3004DG` |
+| Pixel | Pixel 7 Pro, Android 17 (API 37), ADB sans fil |
 | Wi-Fi Pixel | `wlan0` = `192.168.1.189/24`, réseau `NOT_VPN`, `NOT_METERED`, `VALIDATED` |
-| Application | `dev.wifiadmin.app`, versionName `0.1.0`, versionCode 1, targetSdk 37 |
+| Application | `dev.wifiadmin.app`, versionName `0.1.0`, versionCode 1, targetSdk 37 (`lastUpdateTime=2026-11-17`, **build M16 à réinstaller avec le code M17/M18**) |
 | Permissions | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` accordées |
-| `_adb reverse_` | **actif** : `tcp:8080 → tcp:8080` — à vider avant le benchmark |
-| État serveur | aucun conteneur LibreSpeed/Caddy, aucun listener `8443` ou `8280` actuellement |
+| `_adb reverse_` | vide |
+| État serveur | aucun conteneur LibreSpeed/Caddy, aucun listener `8443` ou `8280` |
 
 Identifiants Wi-Fi (SSID/BSSID/MAC) et secrets ne sont pas consignés ici.
 
@@ -96,7 +96,11 @@ Résultats du préflight déjà effectué :
 - Aucun serveur LibreSpeed exposé ; aucun listener `8443`.
 - Pixel en Wi-Fi, sans VPN actif sur la session réseau utilisée (`NOT_VPN`).
 - Permissions LAN accordées ; aucune nouvelle permission à demander.
-- `adb reverse` non vide : **à supprimer avant le run** avec `"$ADB" reverse --remove-all`. Ne pas toucher au VPN ni au routeur.
+- `adb reverse` : déjà vide lors du préflight du 2026-12-04.
+- `cert.pem` : SAN actuel `192.168.1.174` ≠ IP Ubuntu actuelle `192.168.1.166` → régénérer le certificat avant l'ouverture LAN.
+- `dev.wifiadmin.app` : APK installé datant du 2026-11-17 (M16) → compiler et installer l'APK debug M17/M18 avant le benchmark.
+- Audit moteur Kotlin (M17) : budgets 5/3/11/11 s et watchdog 30 s confirmés ; `isOneShot()` non surchargé sur le `RequestBody` d'upload (risque de retry OkHttp si connexion poolée fermée) ; `TIMEOUT`/`CANCELLED` non assignés dans `PhaseEndReason`.
+- Test loopback LibreSpeed 6.3.1 + Caddy (2026-12-04, sans exposition LAN, stack arrêtée après test) : `GET /empty.php` → 200 ; `GET /garbage.php?ckSize=1` → 200 (1 Mio) ; `POST /empty.php` HTTP/1.1 `Transfer-Encoding: chunked` (64 Kio) → 200, Caddy `bytes_read=65536` ; `POST /empty.php` HTTP/2 (64 Kio) → 200, Caddy `bytes_read=65536`.
 - État `iptables -t raw` **non capturé** : `sudo -n` exige un mot de passe sur ce poste. L'opérateur disposant de sudo local doit relever la baseline avant toute application :
   `sudo -n iptables -t raw -S PREROUTING`, `sudo -n iptables -S DOCKER-USER`, `sudo -n iptables -t nat -S DOCKER`.
 
