@@ -80,9 +80,9 @@ La validation réelle sur Pixel 7 Pro (Mission 18) face à LibreSpeed 6.3.1 + Ca
 ## 8. Corrections prioritaires
 
 - **P0 (Bloquant)** : aucun défaut P0 identifié.
-- **P1 (Important)** :
-  1. Surcharger `override fun isOneShot() = true` sur le `RequestBody` d'upload dans `LibreSpeedClient.kt` pour empêcher tout retry OkHttp et tout dépassement du cap Upload.
-  2. Corriger le watchdog latence dans `LibreSpeedEngine.kt` pour qu'un dépassement de délai de latence retourne systématiquement `Timeout` (et non `Cancelled`).
+- **P1 (Important — corrigés sur la branche Mission 18, validés par tests JVM)** :
+  1. **Upload `isOneShot()`** : `LibreSpeedClient.kt` (`uploadStats`) surcharge désormais `override fun isOneShot(): Boolean = true` sur le `RequestBody` chunked. Cause racine : sans `isOneShot()`, OkHttp (`retryOnConnectionFailure = true`) pouvait rejouer un corps généré dynamiquement après une coupure de connexion. Test ajouté dans `LibreSpeedUploadTest.kt` (`SocketPolicy.DISCONNECT_AFTER_REQUEST`) : 1 seule requête envoyée, `isOneShot() == true`.
+  2. **Watchdog latence** : `LibreSpeedEngine.kt` distingue désormais `latencyTimedOut.get() && !cancelled` (levée de `SpeedTestFailure.Timeout` même si `CancellationException` ou `IOException` est interceptée) de `cancelled == true` (annulation utilisateur → `CancellationException`). Tests ajoutés dans `LibreSpeedEngineTest.kt` : annulation utilisateur pendant la latence (`CancellationException`) et réutilisation du moteur après un timeout de latence (`480` tests JVM verts, builds Debug/Release verts).
 - **P2 (Amélioration)** :
   - Nettoyer les valeurs mortes `TIMEOUT` / `CANCELLED` de `PhaseEndReason` ou les utiliser explicitement.
   - Centraliser les valeurs par défaut des caps entre `SpeedTestPolicy.kt` et `build.gradle.kts`.
