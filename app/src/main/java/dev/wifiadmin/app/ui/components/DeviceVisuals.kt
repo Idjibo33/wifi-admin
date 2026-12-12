@@ -37,6 +37,8 @@ import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiDims
 import java.util.Locale
 
+private val BadgeShape = RoundedCornerShape(WifiDims.RadiusSm)
+
 /**
  * Resolves the local Android device name (Settings.Global.DEVICE_NAME on API 25+,
  * falling back to [Build.MODEL]) without requiring any additional permission.
@@ -56,6 +58,11 @@ fun rememberLocalPhoneName(): String {
 
 /**
  * Picks an illustrative Material icon matching the device name, alias or wired state.
+ *
+ * Specific device classes (tablets, watches, TVs, printers, consoles, speakers,
+ * cameras, routers, laptops/PCs) are matched before generic smartphone brand names
+ * so devices like "Galaxy Tab", "Samsung TV", "Android TV" or "Pixel Watch"
+ * receive the right icon.
  */
 fun deviceCategoryIcon(
     displayName: String,
@@ -71,28 +78,16 @@ fun deviceCategoryIcon(
     }.lowercase(Locale.ROOT)
 
     return when {
-        combined.containsAny(
-            "iphone", "pixel", "galaxy", "samsung", "redmi", "xiaomi", "poco",
-            "oneplus", "oppo", "huawei", "honor", "realme", "motorola", "moto",
-            "nokia", "sony xperia", "telephone", "téléphone", "phone", "mobile", "android"
-        ) -> Icons.Default.Smartphone
-
         combined.containsAny("ipad", "tablet", "tablette", "galaxy tab", "matepad") ->
             Icons.Default.TabletMac
 
-        combined.containsAny(
-            "macbook", "laptop", "thinkpad", "zenbook", "xps", "surface",
-            "portable", "notebook", "chromebook", "hp-envy", "spectre", "latitude"
-        ) -> Icons.Default.Laptop
-
-        combined.containsAny(
-            "imac", "desktop", "ordinateur", "poste", "workstation", "pc-",
-            "-pc", "ubuntu", "linux", "windows", "dell", "asus", "lenovo", "acer", "mac-mini", "macbook"
-        ) -> Icons.Default.Computer
+        combined.containsAny("watch", "montre", "garmin", "fitbit") ->
+            Icons.Default.Watch
 
         combined.containsAny(
             "apple tv", "apple-tv", "appletv", "chromecast", "firetv", "fire-tv",
-            "roku", "shield", "bravia", "webos", "tizen", "smarttv", "smart-tv", "tv", "télé"
+            "roku", "shield", "bravia", "webos", "tizen", "smarttv", "smart-tv",
+            "android tv", "google tv", "tv", "télé"
         ) -> Icons.Default.Tv
 
         combined.containsAny("printer", "imprimante", "epson", "canon", "brother", "laserjet", "deskjet", "officejet") ->
@@ -107,11 +102,24 @@ fun deviceCategoryIcon(
         combined.containsAny("camera", "caméra", "ring", "blink", "tapo", "wyze", "arlo", "ezviz", "hikvision") ->
             Icons.Default.Videocam
 
-        combined.containsAny("watch", "montre", "garmin", "fitbit") ->
-            Icons.Default.Watch
-
         combined.containsAny("router", "routeur", "repeater", "répéteur", "mesh", "gateway", "bridge", "orbi") ->
             Icons.Default.Router
+
+        combined.containsAny(
+            "macbook", "laptop", "thinkpad", "zenbook", "xps", "surface",
+            "portable", "notebook", "chromebook", "hp-envy", "spectre", "latitude"
+        ) -> Icons.Default.Laptop
+
+        combined.containsAny(
+            "imac", "desktop", "ordinateur", "poste", "workstation", "pc-",
+            "-pc", "ubuntu", "linux", "windows", "dell", "asus", "lenovo", "acer", "mac-mini"
+        ) -> Icons.Default.Computer
+
+        combined.containsAny(
+            "iphone", "pixel", "galaxy", "samsung", "redmi", "xiaomi", "poco",
+            "oneplus", "oppo", "huawei", "honor", "realme", "motorola", "moto",
+            "nokia", "sony xperia", "telephone", "téléphone", "phone", "mobile", "android"
+        ) -> Icons.Default.Smartphone
 
         isCabled -> Icons.Default.Lan
         else -> Icons.Default.Devices
@@ -131,22 +139,21 @@ fun DeviceIconBadge(
     modifier: Modifier = Modifier,
 ) {
     val glass = WifiAdminGlass.colors
-    val shape = RoundedCornerShape(WifiDims.RadiusSm)
+    val borderStroke = remember(glass) {
+        BorderStroke(
+            WifiDims.BorderHairline,
+            Brush.verticalGradient(listOf(glass.borderTop, glass.borderBottom)),
+        )
+    }
     val bgColor = if (highlighted) glass.navActivePill else glass.pillFill
     val tint = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         modifier = modifier
             .size(40.dp)
-            .clip(shape)
-            .background(bgColor, shape)
-            .border(
-                BorderStroke(
-                    WifiDims.BorderHairline,
-                    Brush.verticalGradient(listOf(glass.borderTop, glass.borderBottom)),
-                ),
-                shape,
-            ),
+            .clip(BadgeShape)
+            .background(bgColor, BadgeShape)
+            .border(borderStroke, BadgeShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

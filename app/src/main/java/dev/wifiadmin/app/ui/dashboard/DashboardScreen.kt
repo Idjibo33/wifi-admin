@@ -237,11 +237,8 @@ internal fun DashboardContent(
                         )
                         GlassPill(
                             text = if (state.isFromCache) "En cache" else "En direct",
-                            contentColor = if (state.isFromCache) {
-                                glass.signalMedium
-                            } else {
-                                glass.signalGood
-                            },
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            iconTint = if (state.isFromCache) glass.signalMedium else glass.signalGood,
                             icon = Icons.Default.Wifi,
                         )
                     }
@@ -266,7 +263,9 @@ internal fun DashboardContent(
                     Text(
                         text = when {
                             total == 0 -> "Aucun appareil signalé par le routeur."
-                            state.isFromCache -> "Données en cache — actualisées le ${formatSnapshotDate(state.lastRefreshMillis)}."
+                            state.isFromCache -> formatSnapshotDate(state.lastRefreshMillis)?.let { date ->
+                                "Données en cache — actualisées le $date."
+                            } ?: "Données en cache."
                             else -> "Dernière lecture : ${formatLastRefresh(state.lastRefreshMillis) ?: "—"}"
                         },
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),

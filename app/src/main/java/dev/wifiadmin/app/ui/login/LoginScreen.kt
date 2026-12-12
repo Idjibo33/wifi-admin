@@ -183,7 +183,9 @@ fun LoginScreen(
                         focusedContainerColor = glass.elevatedFill,
                         unfocusedContainerColor = glass.standardFill,
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = glass.borderTop,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(
+                            alpha = if (glass.isDark) 0.65f else 0.75f
+                        ),
                     )
 
                     OutlinedTextField(
@@ -414,7 +416,12 @@ private fun LoginResultMessage(
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
     onOpenAppSettings: (() -> Unit)? = null,
 ) {
-    AnimatedVisibility(visible = result != LoginResult.None && result != LoginResult.Success) {
+    val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(180)
+    AnimatedVisibility(
+        visible = result != LoginResult.None && result != LoginResult.Success,
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(fadeMs)),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(fadeMs)),
+    ) {
         when (result) {
             LoginResult.None -> Unit
             LoginResult.Success -> Unit

@@ -1,6 +1,5 @@
 package dev.wifiadmin.app.ui.components
 
-import android.os.Build
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -15,13 +14,11 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -31,12 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -70,9 +68,8 @@ enum class GlassTier {
 /**
  * Full-screen atmospheric backdrop behind glass panels.
  *
- * Uses two subtle radial ambient orbs (blurred on API 31+ via GPU RenderEffect
- * on the backdrop layer only; smooth radial gradients on API 26-30) so text
- * and scrolling lists keep full frame rate and contrast.
+ * Uses cached radial gradients via [drawWithCache] so there are zero per-frame
+ * allocations and no expensive full-screen GPU RenderEffect blur.
  */
 @Composable
 fun GlassBackdrop(
@@ -80,69 +77,61 @@ fun GlassBackdrop(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val glass = WifiAdminGlass.colors
-    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Modifier.blur(56.dp)
-    } else {
-        Modifier
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(glass.backdropTop, glass.backdropBottom)
-                )
-            )
-    ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(blurModifier)
-        ) {
-            val topRightCenter = Offset(x = size.width * 0.85f, y = size.height * 0.14f)
-            val topRightRadius = size.minDimension * 0.72f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(glass.orbPrimary, Color.Transparent),
-                    center = topRightCenter,
-                    radius = topRightRadius,
-                ),
-                radius = topRightRadius,
-                center = topRightCenter,
-            )
-
-            val midLeftCenter = Offset(x = size.width * 0.12f, y = size.height * 0.46f)
-            val midLeftRadius = size.minDimension * 0.62f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(glass.orbSecondary, Color.Transparent),
-                    center = midLeftCenter,
-                    radius = midLeftRadius,
-                ),
-                radius = midLeftRadius,
-                center = midLeftCenter,
-            )
-
-            val bottomRightCenter = Offset(x = size.width * 0.78f, y = size.height * 0.86f)
-            val bottomRightRadius = size.minDimension * 0.68f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(glass.orbPrimary.copy(alpha = glass.orbPrimary.alpha * 0.7f), Color.Transparent),
-                    center = bottomRightCenter,
-                    radius = bottomRightRadius,
-                ),
-                radius = bottomRightRadius,
-                center = bottomRightCenter,
-            )
-        }
+    Box(modifier = modifier.fillMaxSize()) {
+        AtmosphericBackdropLayer(glass = glass)
         content()
     }
 }
 
+@Composable
+private fun AtmosphericBackdropLayer(glass: dev.wifiadmin.app.ui.theme.GlassColors) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val verticalBg = Brush.verticalGradient(
+                    colors = listOf(glass.backdropTop, glass.backdropBottom)
+                )
+                val topRightCenter = Offset(x = size.width * 0.85f, y = size.height * 0.14f)
+                val topRightRadius = size.minDimension * 0.78f
+                val topRightBrush = Brush.radialGradient(
+                    colors = listOf(glass.orbPrimary, Color.Transparent),
+                    center = topRightCenter,
+                    radius = topRightRadius,
+                )
+
+                val midLeftCenter = Offset(x = size.width * 0.12f, y = size.height * 0.46f)
+                val midLeftRadius = size.minDimension * 0.68f
+                val midLeftBrush = Brush.radialGradient(
+                    colors = listOf(glass.orbSecondary, Color.Transparent),
+                    center = midLeftCenter,
+                    radius = midLeftRadius,
+                )
+
+                val bottomRightCenter = Offset(x = size.width * 0.78f, y = size.height * 0.86f)
+                val bottomRightRadius = size.minDimension * 0.74f
+                val bottomRightBrush = Brush.radialGradient(
+                    colors = listOf(
+                        glass.orbPrimary.copy(alpha = glass.orbPrimary.alpha * 0.7f),
+                        Color.Transparent,
+                    ),
+                    center = bottomRightCenter,
+                    radius = bottomRightRadius,
+                )
+
+                onDrawBehind {
+                    drawRect(brush = verticalBg)
+                    drawCircle(brush = topRightBrush, radius = topRightRadius, center = topRightCenter)
+                    drawCircle(brush = midLeftBrush, radius = midLeftRadius, center = midLeftCenter)
+                    drawCircle(brush = bottomRightBrush, radius = bottomRightRadius, center = bottomRightCenter)
+                }
+            }
+    )
+}
+
 /**
- * Core Glassmorphism container with translucent fill and a 1 dp vertical
- * specular border. Elevation is declared once via the luminous border.
+ * Core Glassmorphism container with cached translucent gradient fill and a 1 dp
+ * diagonal specular border.
  */
 @Composable
 fun GlassSurface(
@@ -153,40 +142,37 @@ fun GlassSurface(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = WifiAdminGlass.colors
-    val borderBrush = when (tier) {
-        GlassTier.Tinted -> Brush.linearGradient(listOf(glass.tintedBorderTop, glass.tintedBorderBottom))
-        GlassTier.Warning -> Brush.linearGradient(listOf(glass.warningBorder, glass.borderBottom))
-        GlassTier.Error -> Brush.linearGradient(listOf(glass.errorBorder, glass.borderBottom))
-        GlassTier.Standard, GlassTier.Elevated -> Brush.linearGradient(listOf(glass.borderTop, glass.borderBottom))
+    val borderStroke = remember(glass, tier) {
+        val brush = when (tier) {
+            GlassTier.Tinted -> Brush.linearGradient(listOf(glass.tintedBorderTop, glass.tintedBorderBottom))
+            GlassTier.Warning -> Brush.linearGradient(listOf(glass.warningBorder, glass.borderBottom))
+            GlassTier.Error -> Brush.linearGradient(listOf(glass.errorBorder, glass.borderBottom))
+            GlassTier.Standard, GlassTier.Elevated -> Brush.linearGradient(listOf(glass.borderTop, glass.borderBottom))
+        }
+        BorderStroke(WifiDims.BorderHairline, brush)
     }
-
-    val specularSheen = if (glass.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.30f)
-
-    val backgroundModifier = when (tier) {
-        GlassTier.Standard -> Modifier.background(
-            Brush.linearGradient(
+    val fillBrush = remember(glass, tier) {
+        when (tier) {
+            GlassTier.Standard -> Brush.linearGradient(
                 listOf(
                     glass.standardFill,
                     glass.standardFill.copy(alpha = (glass.standardFill.alpha * 0.84f).coerceAtLeast(0.50f)),
                 )
-            ),
-            shape,
-        )
-        GlassTier.Elevated -> Modifier.background(
-            Brush.linearGradient(
+            )
+            GlassTier.Elevated -> Brush.linearGradient(
                 listOf(
                     glass.elevatedFill,
                     glass.elevatedFill.copy(alpha = (glass.elevatedFill.alpha * 0.88f).coerceAtLeast(0.60f)),
                 )
-            ),
-            shape,
-        )
-        GlassTier.Tinted -> Modifier.background(
-            Brush.linearGradient(listOf(glass.tintedTop, glass.tintedBottom)),
-            shape,
-        )
-        GlassTier.Warning -> Modifier.background(glass.warningFill, shape)
-        GlassTier.Error -> Modifier.background(glass.errorFill, shape)
+            )
+            GlassTier.Tinted -> Brush.linearGradient(listOf(glass.tintedTop, glass.tintedBottom))
+            GlassTier.Warning -> Brush.verticalGradient(listOf(glass.warningFill, glass.warningFill))
+            GlassTier.Error -> Brush.verticalGradient(listOf(glass.errorFill, glass.errorFill))
+        }
+    }
+    val sheenBrush = remember(glass) {
+        val specularSheen = if (glass.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.30f)
+        Brush.verticalGradient(listOf(specularSheen, Color.Transparent))
     }
 
     val interactiveModifier = if (onClick != null) {
@@ -198,12 +184,9 @@ fun GlassSurface(
     Column(
         modifier = modifier
             .clip(shape)
-            .then(backgroundModifier)
-            .background(
-                Brush.verticalGradient(listOf(specularSheen, Color.Transparent)),
-                shape,
-            )
-            .border(BorderStroke(WifiDims.BorderHairline, borderBrush), shape)
+            .background(fillBrush, shape)
+            .background(sheenBrush, shape)
+            .border(borderStroke, shape)
             .then(interactiveModifier),
         content = content,
     )
@@ -218,6 +201,7 @@ fun GlassPill(
     modifier: Modifier = Modifier,
     containerColor: Color = WifiAdminGlass.colors.pillFill,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    iconTint: Color = contentColor,
     icon: ImageVector? = null,
     textStyle: TextStyle = MaterialTheme.typography.labelMedium,
 ) {
@@ -240,7 +224,7 @@ fun GlassPill(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = contentColor,
+                    tint = iconTint,
                 )
             }
             Text(
@@ -354,7 +338,7 @@ fun SignalGauge(
 
     val arcColor = when {
         rssiDbm == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        rssiDbm >= -65 -> glass.signalGood
+        rssiDbm >= -67 -> glass.signalGood
         rssiDbm >= -75 -> glass.signalMedium
         else -> glass.signalWeak
     }
@@ -407,7 +391,7 @@ fun SignalGauge(
             Text(
                 text = qualityLabel,
                 style = MaterialTheme.typography.labelMedium,
-                color = arcColor,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

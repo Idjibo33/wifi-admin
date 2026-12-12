@@ -4,6 +4,7 @@ import dev.wifiadmin.app.data.ConnectionState
 import dev.wifiadmin.app.data.RouterAdapter
 import dev.wifiadmin.app.data.RouterRepository
 import dev.wifiadmin.app.data.SettingsStorage
+import dev.wifiadmin.app.data.ThemeMode
 import dev.wifiadmin.router.DeviceSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,15 +38,26 @@ class SettingsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private class FakeSettingsStorage(initial: String = "admin") : SettingsStorage {
+    private class FakeSettingsStorage(
+        initial: String = "admin",
+        initialTheme: ThemeMode = ThemeMode.SYSTEM,
+    ) : SettingsStorage {
         private val _username = MutableStateFlow(initial)
         override val username: Flow<String> = _username.asStateFlow()
+        private val _themeMode = MutableStateFlow(initialTheme)
+        override val themeMode: Flow<ThemeMode> = _themeMode.asStateFlow()
         val saved = mutableListOf<String>()
+        val savedThemes = mutableListOf<ThemeMode>()
 
         override suspend fun saveUsername(username: String) {
             val trimmed = username.trim()
             saved += trimmed
             _username.value = trimmed
+        }
+
+        override suspend fun saveThemeMode(mode: ThemeMode) {
+            savedThemes += mode
+            _themeMode.value = mode
         }
     }
 
@@ -99,5 +111,21 @@ class SettingsViewModelTest {
         assertTrue(callbackInvoked)
         assertEquals(1, adapter.disconnectCalls)
         assertEquals(ConnectionState.Disconnected, repo.state.value.connection)
+    }
+
+    @Test
+    fun `loads stored theme mode and persists changes immediately`() = runTest(dispatcher) {
+        val storage = FakeSettingsStorage(initialTheme = ThemeMode.DARK)
+        val repo = RouterRepository(FakeAdapter(), dispatcher)
+        val vm = SettingsViewModel(repo, storage)
+        advanceUntilIdle()
+
+        assertEquals(ThemeMode.DARK, vm.state.value.themeMode)
+
+        vm.onThemeModeChanged(ThemeMode.LIGHT)
+        advanceUntilIdle()
+
+        assertEquals(ThemeMode.LIGHT, vm.state.value.themeMode)
+        assertEquals(listOf(ThemeMode.LIGHT), storage.savedThemes)
     }
 }

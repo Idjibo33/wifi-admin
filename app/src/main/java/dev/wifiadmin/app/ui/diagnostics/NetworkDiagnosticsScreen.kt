@@ -218,7 +218,8 @@ internal fun NetworkDiagnosticsContent(
                         GlassPill(
                             text = state.wifiLink?.bandLabel ?: "—",
                             icon = Icons.Default.Wifi,
-                            contentColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            iconTint = MaterialTheme.colorScheme.primary,
                         )
                     }
 
@@ -241,7 +242,7 @@ internal fun NetworkDiagnosticsContent(
                         }
                         GlassPill(
                             text = if (state.vpnPresent) "VPN actif" else "Sans VPN",
-                            contentColor = if (state.vpnPresent) glass.signalMedium else glass.signalGood,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
                         )
                     }
 
@@ -514,7 +515,8 @@ internal fun NetworkDiagnosticsContent(
             }
             items(
                 items = summary.weakSignalDevices,
-                key = { "weak-${it.mac}-${it.rssiDbm}" },
+                key = { "weak-${it.mac}" },
+                contentType = { "weak-device" },
             ) { device ->
                 WeakSignalDeviceCard(
                     device = device,
@@ -578,7 +580,10 @@ private fun WeakSignalDeviceCard(
             horizontalArrangement = Arrangement.spacedBy(WifiDims.Space3),
         ) {
             DeviceIconBadge(
-                icon = deviceCategoryIcon(displayName = device.displayName),
+                icon = deviceCategoryIcon(
+                    displayName = device.displayName,
+                    originalName = device.routerName,
+                ),
                 highlighted = false,
             )
             Column(

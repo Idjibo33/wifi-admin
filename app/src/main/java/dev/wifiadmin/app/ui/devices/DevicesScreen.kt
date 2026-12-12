@@ -228,7 +228,7 @@ fun DeviceList(
     vpnPresent: Boolean = false,
 ) {
     val rows = state.filteredRows
-    val groups = groupRows(rows)
+    val groups = remember(rows) { groupRows(rows) }
     val nowMillis = System.currentTimeMillis()
     val hasActiveFilterOrQuery = state.query.isNotBlank() || state.filter != DeviceBandFilter.ALL
 
@@ -303,7 +303,9 @@ fun DeviceList(
                     focusedContainerColor = glass.elevatedFill,
                     unfocusedContainerColor = glass.standardFill,
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = glass.borderTop,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(
+                        alpha = if (glass.isDark) 0.65f else 0.75f
+                    ),
                 ),
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null)
@@ -337,7 +339,10 @@ fun DeviceList(
                 horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
                 contentPadding = PaddingValues(end = WifiDims.Space2),
             ) {
-                items(DeviceBandFilter.entries) { filter ->
+                items(
+                    items = DeviceBandFilter.entries,
+                    key = { it.name },
+                ) { filter ->
                     FilterChip(
                         selected = state.filter == filter,
                         onClick = { onFilterChange(filter) },
@@ -865,7 +870,12 @@ internal fun DeviceDetailSheet(
             }
         }
 
-        AnimatedVisibility(visible = detailsExpanded) {
+        val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(180)
+        AnimatedVisibility(
+            visible = detailsExpanded,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(fadeMs)),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(fadeMs)),
+        ) {
             Column {
                 DetailRow(label = "MAC", value = device.mac)
                 DetailRow(label = "Adresse IP", value = device.ip)

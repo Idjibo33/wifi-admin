@@ -556,7 +556,7 @@ fun SignalBars(
     val glass = WifiAdminGlass.colors
     val active = when {
         rssiDbm == null -> MaterialTheme.colorScheme.primary
-        rssiDbm >= -65 -> glass.signalGood
+        rssiDbm >= -67 -> glass.signalGood
         rssiDbm >= -75 -> glass.signalMedium
         else -> glass.signalWeak
     }
@@ -572,7 +572,6 @@ fun SignalBars(
             val filled = index < level
             Surface(
                 modifier = Modifier
-                    .width(4.dp)
                     .size(width = 4.dp, height = (5 + index * 3).dp),
                 shape = RoundedCornerShape(2.dp),
                 color = if (filled) active else inactive

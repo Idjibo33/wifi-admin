@@ -133,7 +133,7 @@ fun WifiAdminNavHost(
 
     val navigateToTab: (String) -> Unit = { route ->
         navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
+            popUpTo(Route.Dashboard.path) {
                 saveState = true
             }
             launchSingleTop = true

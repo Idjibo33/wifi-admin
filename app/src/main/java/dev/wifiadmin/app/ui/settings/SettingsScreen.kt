@@ -43,10 +43,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -132,7 +135,11 @@ fun SettingsScreen(
                                 .heightIn(min = WifiDims.TouchMin)
                                 .testTag("settings_theme_${mode.name}"),
                         ) {
-                            Text(mode.label, maxLines = 1)
+                            Text(
+                                text = mode.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -174,7 +181,8 @@ fun SettingsScreen(
                     Text(
                         text = "Paramètres enregistrés.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = glass.signalGood,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
             }

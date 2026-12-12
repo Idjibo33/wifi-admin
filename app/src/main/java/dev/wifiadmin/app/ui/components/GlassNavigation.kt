@@ -117,8 +117,6 @@ fun GlassFloatingNavBar(
                             .background(pillColor)
                             .semantics { selected = isSelected }
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
                                 role = Role.Tab,
                                 onClick = { onSelect(dest) },
                             )
