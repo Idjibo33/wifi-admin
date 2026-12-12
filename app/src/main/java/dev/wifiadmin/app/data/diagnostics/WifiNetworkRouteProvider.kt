@@ -1,10 +1,10 @@
-package dev.wifiadmin.app.data.speedtest
+package dev.wifiadmin.app.data.diagnostics
 
 import javax.net.SocketFactory
 import okhttp3.Dns
 
 /**
- * The network route one speed test run is bound to.
+ * The network route a local diagnostic probe is bound to.
  *
  * Pure JVM: no `android.net.*` import, so the engine stays unit-testable
  * with MockWebServer on the JVM. In production the Android adapter binds
@@ -22,9 +22,9 @@ data class WifiRoute(
  * construction: an Android `Network` is a live object that can
  * disappear between two runs.
  *
- * Returns null when no suitable Wi-Fi network is available; the engine
- * then fails fast with [SpeedTestFailure.NoWiFi] before any byte is
- * sent. JVM tests inject a fake, or null (no routing imposed).
+ * Returns null when no suitable Wi-Fi network is available; the probe
+ * then fails fast without falling back to cellular data. JVM tests inject
+ * a fake, or null (no routing imposed).
  */
 fun interface WifiNetworkRouteProvider {
     fun resolveForRun(): WifiRoute?

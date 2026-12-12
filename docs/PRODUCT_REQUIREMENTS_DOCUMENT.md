@@ -7,7 +7,7 @@
 | Champ | Valeur |
 |---|---|
 | **Nom du produit** | WiFi Admin (`dev.wifiadmin.app`) |
-| **Version de la PRD** | 1.0.0 |
+| **Version de la PRD** | 1.1.0 |
 | **Version applicative** | `0.1.0` (`versionCode = 1`) |
 | **Statut du document** | Référence produit — Clôture du développement fonctionnel (Mission 19) |
 | **Objectif du document** | Spécifier de façon exhaustive, vérifiable et traçable le produit réellement implémenté, ses exigences fonctionnelles et non fonctionnelles, son architecture, ses limites matérielles/firmware et ses critères de clôture, afin de permettre la maintenance, l'évolution et la future refonte UI/UX sans reconstruire l'historique du projet. |
@@ -18,7 +18,8 @@
 
 | Version | Date | Auteur / Mission | Résumé |
 |---|---|---|---|
-| 1.0.0 | 2026-12-12 | Mission 19 | Création de la PRD complète consolidant les Missions 01 à 18 et la clôture fonctionnelle (persistance historique SpeedTest et chargement du nom d'utilisateur enregistré sur Login). |
+| 1.0.0 | 2026-12-12 | Mission 19 | Création de la PRD complète consolidant les Missions 01 à 18 et la clôture fonctionnelle. |
+| 1.1.0 | 2026-12-12 | Mission 19 | Décision produit : suppression du module SpeedTest LibreSpeed (dépendance serveur externe) et remplacement par **Diagnostic Wi-Fi & Santé du réseau local** (100 % local, zéro serveur tiers). |
 
 ### Sources utilisées (sources de vérité)
 
@@ -44,28 +45,28 @@ L'interface web embarquée des routeurs ZLT (ex. ZLT W304VA PRO) est peu ergonom
 
 ### Vision
 
-Fournir une application Android native, sobre, locale et sécurisée permettant à un administrateur domestique de surveiller son réseau Wi-Fi ZLT, d'identifier clairement les appareils présents (actifs Wi-Fi, filaires, vus précédemment) et de mesurer son débit Internet via un moteur LibreSpeed maîtrisé et respectueux de la confidentialité.
+Fournir une application Android native, sobre, 100 % locale et sécurisée permettant à un administrateur domestique de surveiller son réseau Wi-Fi ZLT, d'identifier clairement les appareils présents (actifs Wi-Fi, filaires, vus précédemment) et de diagnostiquer localement la santé de son réseau Wi-Fi (qualité du lien téléphone, latence locale vers le routeur, appareils à signal faible) sans aucun serveur externe.
 
 ### Proposition de valeur
 
 - **Lecture fiable et honnête du routeur** : fusion déterministe des baux DHCP (`cmd 223`) et des associations Wi-Fi 2,4 GHz (`cmd 224`) et 5 GHz (`cmd 225`), sans inventer d'états ni confondre une absence de réponse avec un réseau vide.
 - **Zéro écriture accidentelle sur le routeur** : l'application Android est strictement en lecture seule vis-à-vis du routeur ZLT.
 - **Résilience terrain** : cache local sécurisé (`noBackupFilesDir`), détection des changements de réseau Wi-Fi, gestion explicite du verrouillage 180 s, gestion native d'Android 17+ (`ACCESS_LOCAL_NETWORK`), avertissement VPN non intrusif.
-- **SpeedTest éthique et plafonné** : désactivé par défaut en Release (aucun serveur tiers par défaut), routé strictement sur Wi-Fi sans repli cellulaire, plafonné pour protéger les forfaits prépayés (`20 Mio` / `10 Mio` / `30 s`), sans télémétrie ni appel `getIP.php`.
+- **Diagnostic Wi-Fi & Santé 100 % local** : qualité de la liaison Wi-Fi du téléphone (RSSI, bande, norme Wi-Fi, débits PHY), latence locale TCP vers le routeur (routée strictement sur Wi-Fi, zéro repli cellulaire) et identification automatique des appareils à signal faible (`RSSI < -75 dBm`), sans aucun serveur externe ni coût d'hébergement.
 
 ### Objectifs principaux
 
 1. Permettre une authentification locale sécurisée au routeur ZLT sans stockage du mot de passe.
 2. Offrir une vue synthétique (Tableau de bord) et détaillée (Appareils) des équipements réseau avec recherche, filtrage par bande, tri, renommage local et dernière observation.
 3. Assurer la fraîcheur des données avec un polling unique, coordonné et économe (anti-verrouillage).
-4. Permettre une mesure de débit Internet contrôlée via LibreSpeed lorsqu'un serveur validé est configuré.
+4. Fournir un diagnostic Wi-Fi & santé du réseau 100 % local (lien téléphone, latence routeur, appareils à signal faible) sans dépendance serveur externe.
 5. Garantir la transparence totale sur les capacités non disponibles du firmware ZLT.
 
 ### Limites du produit
 
 - **Lecture seule sur le routeur** : l'application ne modifie aucune configuration du routeur (pas de blocage MAC, pas de modification SSID/mot de passe Wi-Fi, pas de redémarrage).
 - **Filtrage MAC bloqué par le firmware cible** : sur ZLT W304VA PRO / X17M Airtel Niger (firmware `6.07.0`), le filtrage MAC Wi-Fi (`cmd 278`) retourne `LIMITED_ACCESS` et le filtrage MAC du pare-feu (`cmd 23` / `30`) retourne une réponse creuse sans `datas` (confirmé y compris depuis l'interface web officielle du routeur).
-- **SpeedTest désactivé par défaut en Release** : aucun serveur LibreSpeed public n'est préconfiguré (`SPEEDTEST_BASE_URL = ""`).
+- **Application strictement locale (pas de test de débit Internet)** : aucun serveur externe n'est contacté par l'application (le module SpeedTest LibreSpeed a été retiré par décision produit).
 - **Plafonnement métrologique sur liens rapides** : les plafonds de sécurité (`20 Mio` DL / `10 Mio` UL) peuvent être atteints avant la fenêtre de stabilisation de `11 s` ; le résultat est alors qualifié de plancher (`VOLUME_CAP`, `capped = true`).
 
 ---
@@ -74,8 +75,8 @@ Fournir une application Android native, sobre, locale et sécurisée permettant 
 
 | Profil | Besoins principaux | Cas d'utilisation clés | Niveau technique attendu |
 |---|---|---|---|
-| **Administrateur domestique (principal)** | Savoir qui est connecté au Wi-Fi, repérer les appareils inconnus, renommer ses propres appareils, vérifier le débit. | Connexion rapide au routeur local, consultation du tableau de bord, recherche/filtrage d'un appareil, renommage local, lancement manuel d'un SpeedTest. | Débutant à intermédiaire (connaît le mot de passe admin de son routeur). |
-| **Utilisateur avancé / technicien réseau** | Diagnostiquer les anomalies firmware, vérifier le protocole, tester des scénarios de verrouillage ou de filtrage en lecture seule. | Utilisation de `:poc-cli` (`console`, `json`, `diagnostic`, `--wifi-filter`, `--firewall-filter`), banc LibreSpeed local Docker/Caddy en Debug. | Avancé (CLI, réseau local, Docker/TLS). |
+| **Administrateur domestique (principal)** | Savoir qui est connecté au Wi-Fi, repérer les appareils inconnus, renommer ses propres appareils, vérifier la qualité du signal et la latence locale. | Connexion rapide au routeur local, consultation du tableau de bord, recherche/filtrage d'un appareil, renommage local, diagnostic Wi-Fi & latence routeur. | Débutant à intermédiaire (connaît le mot de passe admin de son routeur). |
+| **Utilisateur avancé / technicien réseau** | Diagnostiquer les anomalies firmware, vérifier le protocole, tester des scénarios de verrouillage ou de filtrage en lecture seule. | Utilisation de `:poc-cli` (`console`, `json`, `diagnostic`, `--wifi-filter`, `--firewall-filter`), scénarios faux routeur Python. | Avancé (CLI, réseau local). |
 
 ---
 
@@ -104,7 +105,7 @@ Fournir une application Android native, sobre, locale et sécurisée permettant 
 | **F-08** | Surveillance réseau Wi-Fi, changement de réseau et détection VPN | `:app` (`AndroidNetworkMonitor`, `NetworkDiagnostics`, `NetworkAssessment`) | P1 | `IMPLEMENTED` |
 | **F-09** | Gestion de la permission `ACCESS_LOCAL_NETWORK` (Android 17+ / API 37+) | `:app` (`MainActivity`, `LocalNetworkPermission`, `AndroidLocalNetworkPermissionGateway`) | P0 | `IMPLEMENTED` |
 | **F-10** | Réglages (nom d'utilisateur persistant, déconnexion, informations techniques) | `:app` (`SettingsScreen`, `SettingsViewModel`, `SettingsStore`, `LoginViewModel`) | P1 | `IMPLEMENTED` |
-| **F-11** | Module SpeedTest LibreSpeed (mesure, consentement, routage Wi-Fi, plafonds, historique) | `:app` (`data/speedtest/*`, `ui/speedtest/*`) | P1 | `IMPLEMENTED` (statut validation : `READY WITH LIMITATIONS`) |
+| **F-11** | Module Diagnostic Wi-Fi & Santé du réseau local (lien téléphone, latence routeur TCP, appareils faibles, conseils) | `:app` (`data/diagnostics/*`, `ui/diagnostics/*`) | P1 | `IMPLEMENTED` |
 | **F-12** | Outil CLI de diagnostic lecture seule (`poc-cli`) | `:poc-cli` (`Main.kt`, renderers, `CommandJournal`) | P2 | `IMPLEMENTED` |
 | **F-13** | Filtrage MAC Wi-Fi (`cmd 278`) | `:router-core` (`WifiMacFilterClient`), `:poc-cli` (`--wifi-filter`) — non exposé dans `:app` | Hors périmètre UI | `BLOCKED` (firmware `LIMITED_ACCESS`) |
 | **F-14** | Filtrage MAC pare-feu (`cmd 23`, `28`, `30`) | `:router-core` (`FirewallMacFilterClient`), `:poc-cli` (`--firewall-filter`) — non exposé dans `:app` | Hors périmètre UI | `BLOCKED` (firmware `UNAVAILABLE`) |
@@ -129,7 +130,7 @@ Fournir une application Android native, sobre, locale et sécurisée permettant 
 - **Priorité / Statut** : P0 — `IMPLEMENTED`.
 
 #### F-03 — Tableau de bord synthétique
-- **Description** : Affiche le résumé du dernier snapshot (total, actifs Wi-Fi, filaires, vus précédemment / inconnus, répartition 2,4 GHz et 5 GHz), le bandeau de fraîcheur/cache/erreur/réseau/permission, l'accès rapide vers la liste des appareils, l'accès vers le SpeedTest, et une note repliable sur les limites firmware.
+- **Description** : Affiche le résumé du dernier snapshot (total, actifs Wi-Fi, filaires, vus précédemment / inconnus, répartition 2,4 GHz et 5 GHz), le bandeau de fraîcheur/cache/erreur/réseau/permission, l'accès rapide vers la liste des appareils, l'accès vers le Diagnostic Wi-Fi & Santé, et une note repliable sur les limites firmware.
 - **Règles métier** : Tous les compteurs proviennent exclusivement du snapshot runtime (aucune constante) ; les comptes 2,4 GHz et 5 GHz ne sont pas additionnés car un appareil bi-bande peut apparaître dans les deux ensembles.
 - **États possibles** : `isFirstLoad`, `isFatalError`, contenu live, contenu stale (`PERMISSION_DENIED` > `NETWORK_CHANGED` > `CACHE` > `INCOMPLETE_REPLY` > `SYNC_FAILED`).
 - **Priorité / Statut** : P0 — `IMPLEMENTED`.
@@ -154,21 +155,21 @@ Fournir une application Android native, sobre, locale et sécurisée permettant 
 
 #### F-08 — Surveillance réseau et détection VPN
 - **Description** : `AndroidNetworkMonitor` observe les `ConnectivityManager.NetworkCallback` (instance unique) pour détecter la perte Wi-Fi, le changement d'identité réseau `(gateway, localAddress, prefixLength)` et la présence d'un transport VPN (`TRANSPORT_VPN`).
-- **Règles métier** : Un changement de réseau suspend les lectures (`ConnectionState.NetworkChanged`) sans purger la session et annule immédiatement un SpeedTest en cours ; le retour sur le réseau d'origine réinitialise le compteur d'échecs (`resetFailures()`). La présence d'un VPN affiche un indice informatif sans bloquer l'utilisation.
+- **Règles métier** : Un changement de réseau suspend les lectures (`ConnectionState.NetworkChanged`) sans purger la session et annule immédiatement une sonde de latence locale en cours ; le retour sur le réseau d'origine réinitialise le compteur d'échecs (`resetFailures()`). La présence d'un VPN affiche un indice informatif sans bloquer l'utilisation.
 - **Priorité / Statut** : P1 — `IMPLEMENTED`.
 
 #### F-09 — Permission `ACCESS_LOCAL_NETWORK` (Android 17+ / API 37+)
 - **Description** : Gate synchrone via `LocalNetworkPermissionGateway` unique dans `AppContainer` et pont Android unique dans `MainActivity` (launcher, `onResume`, rationale).
-- **Règles métier** : Exigée uniquement si `sdkInt >= 37 && targetSdk >= 37` (`NotRequired` sur API < 37). Aucune demande automatique au lancement : uniquement sur geste utilisateur explicite. La révocation détectée au retour des réglages suspend le polling et annule tout SpeedTest actif ; le réaccord réactive le polling sans relancer de SpeedTest automatiquement.
+- **Règles métier** : Exigée uniquement si `sdkInt >= 37 && targetSdk >= 37` (`NotRequired` sur API < 37). Aucune demande automatique au lancement : uniquement sur geste utilisateur explicite. La révocation détectée au retour des réglages suspend le polling et bloque toute nouvelle sonde LAN ; le réaccord réactive le polling sans action automatique intrusive.
 - **Priorité / Statut** : P0 — `IMPLEMENTED`.
 
 #### F-10 — Réglages
 - **Description** : Modification et persistance du nom d'utilisateur administrateur (`SettingsStore`), déconnexion explicite avec dialogue de confirmation, affichage du modèle de routeur, de la version d'application, du mode lecture seule et de la notice sur le filtrage MAC.
 - **Priorité / Statut** : P1 — `IMPLEMENTED`.
 
-#### F-11 — Module SpeedTest LibreSpeed
-- **Description** : Mesure manuelle de latence/jitter, débit descendant et débit montant vers un serveur LibreSpeed validé, affichée à côté des informations de liaison Wi-Fi locale (`WifiLinkInfoProvider`) clairement distinguées du débit Internet. Consentement explicite avant le premier test, historique local borné (20 entrées, 30 jours) persisté dans DataStore (`wifi_admin_speedtest`).
-- **Priorité / Statut** : P1 — `IMPLEMENTED` (`READY WITH LIMITATIONS`, voir §9).
+#### F-11 — Module Diagnostic Wi-Fi & Santé du réseau local
+- **Description** : Diagnostic 100 % local combinant la qualité de la liaison Wi-Fi du téléphone (`WifiLinkInfoProvider`), une mesure manuelle de latence TCP locale vers la passerelle routeur (`TcpRouterLatencyProber`, 5 sondes, médiane, min/max, jitter), l'état VPN/passerelle et l'analyse de santé des appareils Wi-Fi (`NetworkHealthAnalyzer` : répartition 2,4/5 GHz, détection et tri des appareils actifs à signal faible `RSSI < -75 dBm`, points d'attention).
+- **Priorité / Statut** : P1 — `IMPLEMENTED` (voir §9).
 
 #### F-12 — Outil CLI de diagnostic (`poc-cli`)
 - **Description** : Binaire JVM permettant d'interroger le routeur en lecture seule (`console`, `json`, `diagnostic` anonymisé), avec options `--wifi-filter` et `--firewall-filter` (`default`, `getfun`, `cmd28`), saisie interactive du mot de passe (jamais en argument CLI) et journal exact des commandes réellement envoyées (`CommandJournal`).
@@ -193,16 +194,15 @@ Fournir une application Android native, sobre, locale et sécurisée permettant 
 | **FR-011** | L'application doit renouveler automatiquement une session expirée (`NO_AUTH` / `LOGIN_TIMEOUT`) une seule fois ; en cas d'échec, elle doit purger immédiatement les données authentifiées en mémoire et ramener l'utilisateur à l'écran de connexion avec le message d'expiration fixe et vidage de la pile de navigation. | P0 | `IMPLEMENTED` |
 | **FR-012** | L'application doit persister le dernier snapshot complet par contexte `(host, account, networkId)` et ne le restaurer qu'après une authentification réussie sur le même contexte, en marquant explicitement les données comme issues du cache. | P1 | `IMPLEMENTED` |
 | **FR-013** | L'application doit détecter le changement ou la perte du réseau Wi-Fi d'origine, suspendre les lectures routeur en conservant les dernières données affichées avec un bandeau explicite, et reprendre sans délai de backoff au retour sur le réseau d'origine. | P1 | `IMPLEMENTED` |
-| **FR-014** | Sur Android 17+ (`sdkInt >= 37 && targetSdk >= 37`), l'application doit bloquer toute ouverture de socket LAN (routeur et SpeedTest) tant que `ACCESS_LOCAL_NETWORK` n'est pas accordée, ne solliciter la permission que sur action utilisateur, et suspendre polling et SpeedTest en cas de révocation. | P0 | `IMPLEMENTED` |
-| **FR-015** | L'application doit détecter la présence d'un VPN actif et afficher un avertissement informatif sur Login, Dashboard et Devices sans bloquer l'utilisateur. | P2 | `IMPLEMENTED` |
+| **FR-014** | Sur Android 17+ (`sdkInt >= 37 && targetSdk >= 37`), l'application doit bloquer toute ouverture de socket LAN (routeur et sonde de latence locale) tant que `ACCESS_LOCAL_NETWORK` n'est pas accordée, ne solliciter la permission que sur action utilisateur, et suspendre le polling en cas de révocation. | P0 | `IMPLEMENTED` |
+| **FR-015** | L'application doit détecter la présence d'un VPN actif et afficher un avertissement informatif sur Login, Dashboard, Devices et Diagnostic sans bloquer l'utilisateur. | P2 | `IMPLEMENTED` |
 | **FR-016** | L'application doit permettre de modifier et sauvegarder le nom d'utilisateur administrateur et de se déconnecter explicitement avec confirmation, purge mémoire et retour à l'écran de connexion. | P1 | `IMPLEMENTED` |
-| **FR-017** | L'application doit fournir un écran SpeedTest affichant séparément les caractéristiques de la liaison Wi-Fi locale (vitesse négociée, bande, RSSI) et la mesure de débit Internet, avec moteur désactivé par défaut lorsqu'aucun endpoint validé n'est configuré. | P1 | `IMPLEMENTED` |
-| **FR-018** | L'application doit exiger un consentement explicite de l'utilisateur avant le premier SpeedTest, annonçant les plafonds effectifs et la cible (nom d'hôte uniquement). | P1 | `IMPLEMENTED` |
-| **FR-019** | Lorsqu'un endpoint LibreSpeed validé est configuré, l'application doit exécuter séquentiellement Latence (médiane + jitter sur 5 sondes), Download (avec warm-up 256 Kio exclu du débit) et Upload (streaming sans `Content-Length`, `isOneShot = true`), en respectant les budgets temporels par phase, les plafonds (`20 Mio` / `10 Mio` / `30 s`) et la classification `PhaseEndReason`. | P1 | `IMPLEMENTED` |
-| **FR-020** | L'application doit exécuter un seul SpeedTest à la fois (single-flight), permettre son annulation manuelle, et l'annuler automatiquement en cas de perte/changement de Wi-Fi, de révocation de permission ou de fermeture de l'écran. | P1 | `IMPLEMENTED` |
-| **FR-021** | L'application doit persister localement les résultats de SpeedTest terminés (max 20 entrées, rétention 30 jours, dédupliqués, incluant `dlEnd`, `ulEnd`, `cappedDl`, `cappedUl`, `jitter`) et recharger la dernière mesure à l'ouverture de l'écran SpeedTest. | P1 | `IMPLEMENTED` |
-| **FR-022** | L'application doit afficher de manière transparente sur le Tableau de bord et dans les Réglages que le filtrage MAC (Wi-Fi `cmd 278` et pare-feu `cmd 23`) n'est pas exposé en raison des limitations du firmware ZLT, et n'envoyer aucune commande d'écriture au routeur. | P1 | `IMPLEMENTED` |
-| **FR-023** | Le module `:poc-cli` doit permettre la lecture en ligne de commande des appareils (`console`, `json`, `diagnostic` anonymisé) ainsi que la lecture diagnostique des filtres MAC (`--wifi-filter`, `--firewall-filter`) en lecture seule stricte. | P2 | `IMPLEMENTED` |
+| **FR-017** | L'application doit fournir un écran Diagnostic Wi-Fi & Santé affichant les caractéristiques locales de la liaison Wi-Fi du téléphone (RSSI, bande `2,4/5/6 GHz`, norme Wi-Fi, débits PHY Rx/Tx), l'adresse passerelle et l'état VPN sans aucune permission de localisation. | P1 | `IMPLEMENTED` |
+| **FR-018** | L'application doit permettre de lancer manuellement une mesure de latence locale (5 sondes TCP) vers la passerelle routeur, calculant médiane, min, max et jitter, épinglée sur le réseau Wi-Fi actif (zéro repli cellulaire) et protégée par `ACCESS_LOCAL_NETWORK`. | P1 | `IMPLEMENTED` |
+| **FR-019** | L'application doit analyser le dernier snapshot routeur pour présenter la répartition 2,4 GHz / 5 GHz / filaires, identifier et trier du plus faible au moins faible les appareils Wi-Fi actifs dont le signal est faible (`RSSI < -75 dBm`, en affichant leur nom personnalisé) et formuler des points d'attention factuels. | P1 | `IMPLEMENTED` |
+| **FR-020** | L'application doit exécuter une seule mesure de latence locale à la fois (single-flight), permettre son annulation manuelle, et l'annuler automatiquement en cas de perte/changement de Wi-Fi, d'expiration de session ou de fermeture de l'écran. | P1 | `IMPLEMENTED` |
+| **FR-021** | L'application doit afficher de manière transparente sur le Tableau de bord et dans les Réglages que le filtrage MAC (Wi-Fi `cmd 278` et pare-feu `cmd 23`) n'est pas exposé en raison des limitations du firmware ZLT, et n'envoyer aucune commande d'écriture au routeur. | P1 | `IMPLEMENTED` |
+| **FR-022** | Le module `:poc-cli` doit permettre la lecture en ligne de commande des appareils (`console`, `json`, `diagnostic` anonymisé) ainsi que la lecture diagnostique des filtres MAC (`--wifi-filter`, `--firewall-filter`) en lecture seule stricte. | P2 | `IMPLEMENTED` |
 
 ---
 
@@ -213,18 +213,18 @@ Fournir une application Android native, sobre, locale et sécurisée permettant 
 | **NFR-001** | **Sécurité — Secrets** | Le mot de passe administrateur, le `sessionId` et le token de challenge ne doivent jamais être persistés sur disque, ni apparaître dans les logs, les messages d'exception ou les états UI sérialisés. | `IMPLEMENTED` |
 | **NFR-002** | **Sécurité — Sauvegardes** | `android:allowBackup="false"` doit être activé ; les caches de snapshots et métadonnées personnelles d'appareils doivent résider exclusivement dans `noBackupFilesDir`. | `IMPLEMENTED` |
 | **NFR-003** | **Sécurité — Lecture seule** | `ZltRouterClient` doit appliquer une allowlist stricte de commandes de lecture (`223`, `224`, `225`, `23`, `28`, `30`) et rejeter toute autre commande avant construction de la requête ; aucune commande d'écriture (`20`, `233`) n'est accessible depuis `:app`. | `IMPLEMENTED` |
-| **NFR-004** | **Sécurité — SpeedTest** | Aucun serveur public par défaut en Release (`SPEEDTEST_BASE_URL = ""`) ; HTTP interdit hors loopback ; redirections HTTP/HTTPS désactivées (`followRedirects = false`, `followSslRedirects = false`) ; CA locale de dev strictement confinée à `src/debug/` ; aucun appel à `getIP.php` ou `telemetry.php`. | `IMPLEMENTED` |
-| **NFR-005** | **Confidentialité & Routage** | Le trafic SpeedTest doit être épinglé sur la socketFactory et le DNS du réseau Wi-Fi actif (`AndroidWifiNetworkRouteProvider`) avec échec `NoWiFi` sans jamais basculer sur les données cellulaires. | `IMPLEMENTED` |
-| **NFR-006** | **Consommation réseau** | Les plafonds SpeedTest (`20 Mio` DL, `10 Mio` UL, `30 s` max) doivent être imposés au double niveau moteur (flux d'octets) et repository (backstop + watchdog), et `SpeedTestBudget.fromCaps()` ne doit jamais permettre d'élargir les plafonds au-delà des valeurs de production. | `IMPLEMENTED` |
-| **NFR-007** | **Performance & UI** | Toutes les opérations réseau bloquantes (OkHttp) doivent s'exécuter sur `Dispatchers.IO` (jamais sur le thread principal) ; le filtrage/tri de la liste d'appareils doit s'exécuter en mémoire sans I/O. | `IMPLEMENTED` |
-| **NFR-008** | **Fiabilité & Concurrence** | Les lectures routeur (`ReadCoordinator`), les écritures de session (`Mutex` + `generation`) et les exécutions SpeedTest (`synchronized(lock)` + `running` + `generation`) doivent être exemptes de conditions de course et rejeter toute émission périmée. | `IMPLEMENTED` |
+| **NFR-004** | **Sécurité — Zéro serveur externe** | Aucune URL distante (`https://`) ni aucun serveur tiers n'est contacté par `:app` ; tout le trafic reste confiné au réseau local Wi-Fi (routeur ZLT). | `IMPLEMENTED` |
+| **NFR-005** | **Confidentialité & Routage** | La sonde de latence locale vers le routeur est épinglée sur la `socketFactory` et le DNS du réseau Wi-Fi actif (`AndroidWifiNetworkRouteProvider`) avec échec `NoWifi` sans jamais basculer sur les données cellulaires. | `IMPLEMENTED` |
+| **NFR-006** | **Consommation réseau** | La sonde locale est strictement bornée à 5 handshakes TCP (`1,5 s` max par sonde, budget total `8 s`), zéro payload applicatif envoyé, zéro polling en arrière-plan. | `IMPLEMENTED` |
+| **NFR-007** | **Performance & UI** | Toutes les opérations réseau bloquantes (OkHttp / sockets TCP) doivent s'exécuter sur `Dispatchers.IO` (jamais sur le thread principal) ; le filtrage/tri de la liste d'appareils et l'analyse de santé s'exécutent en mémoire sans I/O. | `IMPLEMENTED` |
+| **NFR-008** | **Fiabilité & Concurrence** | Les lectures routeur (`ReadCoordinator`), les écritures de session (`Mutex` + `generation`) et les états ViewModel (`MutableStateFlow.update`) doivent être exempts de conditions de course et rejeter toute émission périmée. | `IMPLEMENTED` |
 | **NFR-009** | **Résilience aux interruptions** | L'horloge des intervalles de polling et cooldown doit être monotone (`SystemClock.elapsedRealtime()`) afin qu'un changement d'heure système ne perturbe pas les délais. Les fichiers de cache/métadonnées corrompus doivent être ignorés/supprimés gracieusement. | `IMPLEMENTED` |
 | **NFR-010** | **Utilisation hors ligne / Dégradée** | En cas d'échec de synchronisation ou de changement de réseau après authentification, le dernier snapshot connu reste consultable avec un bandeau d'avertissement explicite. | `IMPLEMENTED` |
 | **NFR-011** | **Compatibilité Android** | `minSdk = 26` (Android 8.0), `compileSdk = 37`, `targetSdk = 37` (Android 17), Java 17, Kotlin 2.4.0, AGP 9.4.1, Jetpack Compose BOM `2026.02.01`. | `IMPLEMENTED` |
 | **NFR-012** | **Accessibilité** | Cibles tactiles minimales de `48 dp` (`WifiDims.TouchMin`), `liveRegion` pour les annonces d'erreurs et états critiques, descriptions sémantiques sur les cartes statistiques et barres de signal, respect des préférences d'animation système (`rememberAnimationEnabled`). | `IMPLEMENTED` |
 | **NFR-013** | **Permissions minimales** | Seules 3 permissions déclarées dans le manifeste : `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK`. Aucune permission de localisation (`ACCESS_FINE_LOCATION`) n'est demandée. | `IMPLEMENTED` |
 | **NFR-014** | **Maintenabilité & Testabilité** | Le protocole routeur réside exclusivement dans `:router-core` (JVM pur, sans Android) ; injection manuelle explicite via `AppContainer` ; logique métier et formatage séparés de Compose pour un test unitaire JVM rapide et hors ligne. | `IMPLEMENTED` |
-| **NFR-015** | **Builds Debug et Release** | Release compilé avec `isMinifyEnabled = true` (R8 + `proguard-rules.pro`), sans `local_ca.crt` ni `SPEEDTEST_BASE_URL` de debug. | `IMPLEMENTED` |
+| **NFR-015** | **Builds Debug et Release** | Release compilé avec `isMinifyEnabled = true` (R8 + `proguard-rules.pro`), sans aucun endpoint externe ni configuration de debug embarquée. | `IMPLEMENTED` |
 
 ---
 
@@ -330,87 +330,44 @@ Deux jobs exécutés sur `push` et `pull_request` vers `develop` et `main` :
 
 ---
 
-## 9. Module SpeedTest
+## 9. Module Diagnostic Wi-Fi & Santé du réseau local
 
-### Architecture du moteur
+> *Note d'évolution (v1.1.0)* : Le module SpeedTest LibreSpeed précédemment développé (Missions 12–18) a été retiré par décision produit afin de supprimer toute dépendance à un serveur Internet externe et de recentrer l'application sur des capacités 100 % locales et autonomes.
+
+### Architecture du module
 
 ```mermaid
-sequenceDiagram
-    participant UI as SpeedTestScreen
-    participant VM as SpeedTestViewModel
-    participant REPO as SpeedTestRepository
-    participant ENG as LibreSpeedEngine
-    participant CLI as LibreSpeedClient
-    participant SRV as Serveur LibreSpeed
-
-    UI->>VM: start()
-    alt Consentement absent
-        VM-->>UI: showConsent = true
-        UI->>VM: acceptConsentAndStart()
-    end
-    VM->>REPO: start() (gate permission + Wi-Fi + single-flight)
-    REPO->>ENG: run() (watchdog global 30 s + backstop volume)
-    ENG->>CLI: 5x GET /empty.php (budget latence <= 5 s)
-    CLI->>SRV: HTTP GET /empty.php?r=...
-    ENG->>CLI: GET /garbage.php?ckSize=.. (budget DL 11 s, cap 20 Mio, warm-up 256 Kio)
-    CLI->>SRV: HTTP GET /garbage.php
-    ENG->>CLI: POST /empty.php (budget UL 11 s, cap 10 Mio, chunked/h2, isOneShot=true)
-    CLI->>SRV: HTTP POST /empty.php
-    ENG-->>REPO: SpeedTestResult (PhaseEndReason, capped, jitter)
-    REPO-->>VM: SpeedTestState.Done(enriched)
-    VM->>VM: preferences.saveResult(result)
-    VM-->>UI: Affichage résultats + sauvegarde historique
+flowchart LR
+    UI[NetworkDiagnosticsScreen] --> VM[NetworkDiagnosticsViewModel]
+    VM --> REPO[RouterRepository]
+    VM --> MON[NetworkMonitor]
+    VM --> LINK[WifiLinkInfoProvider]
+    VM --> PROBE[TcpRouterLatencyProber]
+    VM --> ANA[NetworkHealthAnalyzer]
+    PROBE --> ROUTE[AndroidWifiNetworkRouteProvider]
+    PROBE --> PERM[LocalNetworkPermissionGateway]
+    PROBE --> ZLT[(Passerelle ZLT LAN)]
 ```
 
-### Protocole LibreSpeed et endpoints
+### Composants et règles métier
 
-- **Sélection du moteur (`SpeedTestEngineFactory`)** : si `BuildConfig.SPEEDTEST_BASE_URL` est vide (défaut Release) ou rejeté par `SpeedTestEndpointValidator`, instanciation de `DisabledSpeedTestEngine` (zéro socket). Sinon, `LibreSpeedEngine`.
-- **Validation stricte de l'endpoint (`SpeedTestEndpointValidator`)** : HTTPS obligatoire (HTTP autorisé uniquement pour loopback `127.0.0.1`, `::1`, `localhost`), pas d'userinfo (`@`), pas de query/fragment, pas de `..`, pas de mot-clé secret (`password=`, `token=`, etc.), max 512 caractères.
-- **Endpoints utilisés** :
-  - Latence : `GET <baseUrl>/empty.php?r=<rand>` (`Accept-Encoding: identity`), 5 sondes.
-  - Download : `GET <baseUrl>/garbage.php?ckSize=<1..20>&r=<rand>` (`Accept-Encoding: identity`), bouclé jusqu'au budget temps ou volume.
-  - Upload : `POST <baseUrl>/empty.php?r=<rand>` (`Accept-Encoding: identity`, `Content-Encoding: identity`, `application/octet-stream`), `contentLength() = -1` (HTTP/1.1 `Transfer-Encoding: chunked` ou streaming HTTP/2), `isOneShot() = true` (empêche tout retry OkHttp pouvant doubler le volume envoyé), données aléatoires déterministes incompressibles (`seed = 0x5EEDL`).
-- **Endpoints volontairement exclus** : `getIP.php`, `telemetry.php`.
-
-### Paramètres confirmés et budgets temporels
-
-| Paramètre | Valeur confirmée | Source de vérité |
-|---|---|---|
-| Plafond Download | **20 Mio** (`20 * 1024 * 1024` octets) | `SpeedTestPolicy.maxDownloadBytes` |
-| Plafond Upload | **10 Mio** (`10 * 1024 * 1024` octets) | `SpeedTestPolicy.maxUploadBytes` |
-| Durée globale max (watchdog) | **30 secondes** (`30_000 ms`) | `SpeedTestPolicy.maxDurationMillis` |
-| Warm-up Download | **256 Kio** (`256 * 1024` octets) | `LibreSpeedClient.WARMUP_BYTES` |
-| Sondes latence | **5 sondes** | `SpeedTestPolicy.latencyProbes` |
-| Budget phase Latence | `min(probes * 1 s, maxDuration / 5)` = **5 s** (avec watchdog dédié) | `LibreSpeedEngine.measure` |
-| Marge technique | `maxDuration / 10` = **3 s** | `LibreSpeedEngine.measure` |
-| Budget phase Download | `(30 - 5 - 3) / 2` = **11 s** | `LibreSpeedEngine.measure` |
-| Budget phase Upload | `(30 - 5 - 3) / 2` = **11 s** | `LibreSpeedEngine.measure` |
-| Timeouts OkHttp | Connect `8 s`, Read `10 s`, Write `10 s`, Call `30 s` | `SpeedTestPolicy` |
-
-### Calcul des métriques, classification `PhaseEndReason` et stabilisation
-
-- **Latence** : médiane des sondes réussies (jamais min/max, `null` si 0 sonde).
-- **Jitter** : moyenne des écarts absolus entre sondes consécutives (`null` si < 2 sondes).
-- **Débit (Mbps)** : `(octets × 8) / (secondes × 1_000_000)`.
-  - Download : calculé sur `measuredBytes = totalBytes - 256 Kio` et `windowNanos` post-warm-up (repli sur la phase entière si volume ≤ 256 Kio). Les 256 Kio de warm-up restent comptés dans `totalBytes` pour le plafond et la consommation affichée.
-  - Upload : calculé sur `uploadBytes` et la durée totale de la phase upload (incluant établissement/réponse, sans warm-up).
-- **Classification `PhaseEndReason`** :
-  - `TIME_WINDOW` : la fenêtre temporelle s'est écoulée normalement.
-  - `VOLUME_CAP` : le plafond d'octets a été atteint avant l'expiration de la fenêtre (prioritaire sur `TIME_WINDOW`).
-  - `PREMATURE` : fin prématurée du flux serveur ou corps vide.
-  - `TIMEOUT` / `CANCELLED` : vocabulaire de terminaison (dans les faits, ces chemins interrompent le run sans publier de `SpeedTestResult`).
-  - `UNKNOWN` : entrées historiques enregistrées avant l'introduction de la classification.
-- **Stabilisation (`SpeedTestCalculator.isStabilised`)** : vraie **uniquement** si `downloadEndReason == TIME_WINDOW`, `uploadEndReason == TIME_WINDOW`, `!cappedDownload`, `!cappedUpload`, et durées Download/Upload ≥ `1 000 ms`.
-
-### Gestion des erreurs, historique et limites métrologiques
-
-- **Erreurs typées (`SpeedTestFailure`)** : `NoWiFi`, `InternetUnavailable`, `ServerUnavailable`, `TooBusy`, `Disabled`, `Timeout`, `Incomplete`, `Unexpected`, `PermissionRequired`.
-- **Historique (`SpeedTestHistoryStore`)** : DataStore `wifi_admin_speedtest`, jusqu'à 20 entrées (les plus récentes d'abord), purge automatique au-delà de 30 jours, déduplication à l'écriture, rétrocompatibilité avec les anciennes entrées (`UNKNOWN`, `jitter = null`), aucune donnée sensible enregistrée.
-- **Limites métrologiques** :
-  - **Plafonnement sur connexions rapides** : au-delà d'environ ~15 Mbps en Download (20 Mio en 11 s) ou ~7,5 Mbps en Upload (10 Mio en 11 s), le plafond volume est atteint avant la fenêtre de 11 s ; le résultat est honnêtement marqué comme plafonné (`VOLUME_CAP`, mesure plancher) et non stabilisé.
-  - **Warm-up fixe de 256 Kio** sur Download uniquement ; pas de warm-up sur Upload.
-  - **Validation réelle LibreSpeed 6.3.1 (Mission 18)** : validé de bout en bout sur Pixel 7 Pro (Android 17, API 37) face à LibreSpeed `6.3.1` + Caddy `2.11.9` en TLS 1.3 / HTTP/2 (`5 × GET /empty.php` 200, `20 Mio` DL en `6,155 s`, `10 Mio` UL en `4,004 s`), plus HTTP/1.1 chunked validé en loopback. **Cette validation sur banc LAN contrôlé ne garantit pas la compatibilité universelle avec tous les serveurs LibreSpeed publics** (qui peuvent imposer des proxies, limites de taille ou configurations HTTP/1.1 différentes).
-  - **Statut global du module** : `READY WITH LIMITATIONS`.
+1. **Liaison Wi-Fi du téléphone (`WifiLinkInfoProvider` / `AndroidWifiLinkInfoProvider`)** :
+   - Lit sans aucune permission de localisation (`ACCESS_FINE_LOCATION` non demandée) les informations de liaison exposées par `ConnectivityManager` / `WifiInfo` : `RSSI (dBm)`, fréquence, bande (`2,4 GHz`, `5 GHz`, `6 GHz`), norme (`Wi-Fi 4` à `Wi-Fi 7`), débits PHY `Rx`/`Tx` (en distinguant explicitement une estimation `NetworkCapabilities` d'un débit PHY négocié).
+   - Classification du signal (`NetworkHealthAnalyzer.classifySignal`) :
+     - `>= -55 dBm` : **Excellent**
+     - `-67..-56 dBm` : **Bon**
+     - `-75..-68 dBm` : **Moyen**
+     - `< -75 dBm` : **Faible**
+2. **Latence locale vers le routeur (`TcpRouterLatencyProber` & `RouterLatencyStats`)** :
+   - Déclenchement exclusivement manuel (single-flight, annulable par l'utilisateur, sur perte Wi-Fi, expiration de session ou sortie d'écran).
+   - Gate `ACCESS_LOCAL_NETWORK` (Android 17+) vérifié avant toute ouverture de socket.
+   - Routage épinglé sur le réseau Wi-Fi actif via `AndroidWifiNetworkRouteProvider` (`network.socketFactory` + `network.getAllByName`), échec `NoWifi` sans jamais basculer sur les données cellulaires.
+   - Exécute **5 sondes TCP** vers la passerelle (timeout unitaire `1,5 s`, budget total `8 s`), aucune donnée d'authentification envoyée, aucun serveur externe.
+   - Calcule médiane, min, max, gigue (jitter moyen des écarts consécutifs) et qualité (`<= 5 ms` Excellente, `6..20 ms` Bonne, `21..60 ms` Moyenne, `> 60 ms` Élevée).
+3. **Santé des appareils Wi-Fi & points d'attention (`NetworkHealthAnalyzer`)** :
+   - Analyse le dernier snapshot routeur : compteurs Wi-Fi actifs, `2,4 GHz`, `5 GHz`, filaires.
+   - Détecte tous les appareils Wi-Fi actifs dont le signal est faible (`RSSI < -75 dBm`), en les triant du signal le plus faible au moins faible et en affichant leur nom personnalisé (`DeviceMetadataStore`).
+   - Génère des points d'attention factuels : VPN actif, signal téléphone faible, latence routeur élevée (`> 60 ms`), appareils actifs à signal faible, téléphone en `2,4 GHz` alors que le routeur diffuse en `5 GHz`.
 
 ---
 
@@ -421,10 +378,10 @@ sequenceDiagram
 | **Authentification routeur** | Challenge-response `SHA-256(token + password)` ; respect du verrouillage 180 s ; jamais de retransmission de credentials ZLT vers un serveur externe. |
 | **Gestion des identifiants** | Mot de passe conservé uniquement en état local Compose le temps de la soumission puis effacé ; `sessionId` uniquement en mémoire dans `ZltRouterClient`. Seul le nom d'utilisateur est persisté (`SettingsStore`). |
 | **Stockage sensible** | `android:allowBackup="false"` ; snapshots et métadonnées personnelles d'appareils dans `noBackupFilesDir`, isolés par contexte/routeur. |
-| **Communications** | LAN routeur en HTTP (`usesCleartextTraffic="true"`, contrainte matérielle du ZLT) ; SpeedTest en HTTPS strict (HTTP interdit hors loopback), redirections désactivées, CA locale de dev isolée dans `app/src/debug/`. |
+| **Communications** | LAN routeur en HTTP (`usesCleartextTraffic="true"`, contrainte matérielle du ZLT) et sondes TCP locales vers la passerelle ; zéro appel Internet externe. |
 | **Permissions Android** | Minimalistes : `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK` (runtime Android 17+ uniquement, déclenchée sur geste utilisateur). Aucune permission de localisation. |
-| **Routage réseau** | SpeedTest épinglé sur le réseau Wi-Fi (`network.socketFactory` + `network::getAllByName`), zéro repli cellulaire. |
-| **Erreurs, logs & télémétrie** | Messages d'exception fermés et sanitizés (aucun secret, token, mot de passe ou texte libre routeur exposé) ; zéro SDK analytics, zéro crash reporter tiers, zéro appel `telemetry.php` ou `getIP.php`. |
+| **Routage réseau** | Sonde de latence locale épinglée sur le réseau Wi-Fi (`network.socketFactory` + `network::getAllByName`), zéro repli cellulaire. |
+| **Erreurs, logs & télémétrie** | Messages d'exception fermés et sanitizés (aucun secret, token, mot de passe ou texte libre routeur exposé) ; zéro SDK analytics, zéro crash reporter tiers, zéro appel réseau sortant. |
 
 ---
 
@@ -439,7 +396,7 @@ sequenceDiagram
   2. `Route.Dashboard` (`"dashboard"`) — onglet 1 (*Tableau de bord*).
   3. `Route.Devices` (`"devices"`) — onglet 2 (*Appareils*).
   4. `Route.Settings` (`"settings"`) — onglet 3 (*Réglages*).
-  5. `Route.SpeedTest` (`"speedtest"`) — écran secondaire ouvert depuis Dashboard (bouton retour dans la `TopAppBar`, sans barre basse).
+  5. `Route.Diagnostics` (`"diagnostics"`) — écran secondaire ouvert depuis Dashboard (bouton retour dans la `TopAppBar`, sans barre basse).
 - **Garde de session globale** : `LaunchedEffect(routerState.connection, currentRoute)` dans `WifiAdminNavHost` renvoie immédiatement vers `Login` en cas d'expiration confirmée ou d'accès à un écran protégé sans session.
 
 ### États et composants réutilisables
@@ -458,8 +415,8 @@ sequenceDiagram
 |---|---|---|---|
 | **Tests unitaires `:router-core`** | `router-core/src/test/` (15 fichiers) | Protocole ZLT, login/cooldown, renouvellement session, fusion appareils, `payloadAbsent`, redirections OkHttp, clients lecture seule Wi-Fi & pare-feu MAC. | `./gradlew :router-core:test --offline` |
 | **Tests unitaires `:poc-cli`** | `poc-cli/src/test/` (8 fichiers) | Allowlist CLI, `CommandJournal`, renderers console/JSON/diagnostic anonymisé, filtres MAC. | `./gradlew :poc-cli:test --offline` |
-| **Tests unitaires `:app`** | `app/src/test/` (59 fichiers) | `RouterRepository`, `RefreshCoordinator`, `ReadCoordinator`, `SnapshotStore`, `DeviceMetadataStore`, `RouterAddressResolver`, `NetworkMonitor`, `LocalNetworkPermission`, `LoginViewModel`, `DashboardViewModel`, `DevicesViewModel`, `SettingsViewModel`, `SpeedTestViewModel`, `LibreSpeedEngine`, `LibreSpeedClient`, `SpeedTestCalculator`, `SpeedTestBudget`, `SpeedTestEndpointValidator`, `SpeedTestHistoryStore`, concurrence, backstop, sécurité, non-régression Missions 08–18. | `./gradlew :app:testDebugUnitTest --offline` |
-| **Tests instrumentés Android** | `app/src/androidTest/` (14 fichiers) | Navigation, expiration session, rafraîchissement manuel/polling, changement réseau, permission locale, liste appareils, préférences, accessibilité, UI SpeedTest, ping HTTPS TLS (`SpeedTestHttpsPingInstrumentedTest`). | Appareil physique / émulateur Android |
+| **Tests unitaires `:app`** | `app/src/test/` (44 fichiers) | `RouterRepository`, `RefreshCoordinator`, `ReadCoordinator`, `SnapshotStore`, `DeviceMetadataStore`, `RouterAddressResolver`, `NetworkMonitor`, `LocalNetworkPermission`, `LoginViewModel`, `DashboardViewModel`, `DevicesViewModel`, `SettingsViewModel`, `NetworkDiagnosticsViewModel`, `NetworkHealthAnalyzer`, `TcpRouterLatencyProber`, `WifiLinkInfoProvider`, sécurité, non-régression Missions 08–19. | `./gradlew :app:testDebugUnitTest --offline` |
+| **Tests instrumentés Android** | `app/src/androidTest/` (12 fichiers) | Navigation, expiration session, rafraîchissement manuel/polling, changement réseau, permission locale, liste appareils, préférences, accessibilité. | Appareil physique / émulateur Android |
 | **Scénarios faux routeur Python** | `tools/fake_router_scenarios.py`, `tools/fake_router_expiry_scenarios.py` | Scénarios end-to-end contre faux routeur HTTP `127.0.0.1` (pare-feu, réponses malformées, expiration session). | CI (`router-scenarios`) & local |
 
 ### Validations physiques réalisées
@@ -479,8 +436,7 @@ sequenceDiagram
 
 - **Firmware ZLT W304VA PRO / X17M (6.07.0, Airtel Niger)** : API propriétaire HTTP `/cgi-bin/http.cgi`, verrouillage 180 s sur échec de login, `LIMITED_ACCESS` sur `cmd 278`, réponse creuse sur `cmd 23`/`30`.
 - **Android 17+ (API 37)** : nouvelle permission runtime `ACCESS_LOCAL_NETWORK` obligatoire pour ouvrir des sockets LAN lorsque `targetSdk >= 37`.
-- **OkHttp 4.12.0** : requêtes synchrones sur `Dispatchers.IO`, négociation ALPN `h2` sur TLS, `isOneShot() = true` nécessaire pour empêcher les retries automatiques d'upload.
-- **Serveur LibreSpeed externe** : non fourni par l'application en Release ; dépend d'une infrastructure configurée au build (`SPEEDTEST_BASE_URL`).
+- **OkHttp 4.12.0** : requêtes synchrones sur `Dispatchers.IO` vers le routeur ZLT local.
 
 ---
 
@@ -490,8 +446,7 @@ sequenceDiagram
 - **Filtrage MAC Wi-Fi (`cmd 278`) et pare-feu (`cmd 23`) dans l'app Android** : bloqués par le firmware cible.
 - **Administration en écriture du routeur** (modification SSID, mot de passe Wi-Fi, redémarrage, règles pare-feu) : non retenue pour cette version.
 - **Stockage du mot de passe administrateur** (Keystore / biométrie) : délibérément non retenu (saisie par session).
-- **Sélection dynamique de serveur SpeedTest dans l'UI / serveurs publics préconfigurés** : hors périmètre (risque confidentialité/sécurité).
-- **Warm-up temporel adaptatif ou relèvement des plafonds SpeedTest** : évolution P3 future, soumise à autorisation produit.
+- **Test de débit Internet (SpeedTest LibreSpeed)** : retiré par décision produit (v1.1.0) afin de maintenir l'application 100 % locale sans dépendance à un serveur distant ni coût d'hébergement.
 - **Support de routeurs non-ZLT** : hors périmètre actuel (l'interface `RouterAdapter` prépare l'extensibilité sans autre implémentation).
 
 ---
@@ -502,11 +457,11 @@ Le développement fonctionnel est considéré comme clôturé lorsque tous les c
 
 1. La PRD complète (`docs/PRODUCT_REQUIREMENTS_DOCUMENT.md`) est rédigée et cohérente avec le code.
 2. Toutes les fonctionnalités existantes sont inventoriées avec leur statut réel.
-3. Toutes les exigences fonctionnelles (`FR-001` à `FR-023`) et non fonctionnelles (`NFR-001` à `NFR-015`) sont traçables.
+3. Toutes les exigences fonctionnelles (`FR-001` à `FR-022`) et non fonctionnelles (`NFR-001` à `NFR-015`) sont traçables.
 4. Aucun défaut `P0` non résolu ne subsiste.
 5. Aucun défaut `P1` non résolu ne subsiste.
 6. Aucun défaut `P2` indispensable à l'utilisation normale ne subsiste.
-7. Les limitations externes (firmware ZLT, plafonds SpeedTest, compatibilité LibreSpeed) sont documentées honnêtement.
+7. Les limitations externes (firmware ZLT `6.07.0`) sont documentées honnêtement.
 8. Tous les tests unitaires JVM (`:router-core`, `:poc-cli`, `:app`) et scénarios Python passent sans échec.
 9. Les builds Debug (`assembleDebug`) et Release (`compileReleaseKotlin`) réussissent hors ligne.
 10. La documentation technique (`README.md`, `docs/*`) est cohérente avec l'état final.
@@ -532,14 +487,13 @@ Le développement fonctionnel est considéré comme clôturé lorsque tous les c
 | **FR-011** | `:router-core`, `:app` | `ZltRouterClient.kt`, `RouterRepository.kt`, `SessionNavigation.kt`, `WifiAdminNavHost.kt` | `ZltRouterClientRenewalTest.kt`, `SessionExpiryFlowTest.kt`, `SessionNavigationTest.kt`, `SessionExpiryInstrumentedTest.kt`, `fake_router_expiry_scenarios.py` | `IMPLEMENTED` |
 | **FR-012** | `:app` | `SnapshotStore.kt`, `RouterRepository.kt` | `SnapshotStoreTest.kt`, `CacheDisplayTest.kt`, `SnapshotStoreInstrumentedTest.kt` | `IMPLEMENTED` |
 | **FR-013** | `:app` | `AndroidNetworkMonitor.kt`, `NetworkAssessment.kt`, `RouterRepository.kt` | `NetworkChangeTest.kt`, `NetworkObservationTest.kt`, `NetworkChangeInstrumentedTest.kt`, `Mission09BoundaryTest.kt` | `IMPLEMENTED` |
-| **FR-014** | `:app` | `LocalNetworkPermission.kt`, `AndroidLocalNetworkPermissionGateway.kt`, `MainActivity.kt`, `RouterRepository.kt`, `SpeedTestEngine.kt` | `LocalNetworkPermissionTest.kt`, `LoginPermissionGateTest.kt`, `SpeedTestPermissionGateTest.kt`, `LocalNetworkPermissionInstrumentedTest.kt` | `IMPLEMENTED` |
-| **FR-015** | `:app` | `NetworkDiagnostics.kt`, `LoginScreen.kt`, `DashboardScreen.kt`, `DevicesScreen.kt` | `NetworkDiagnosticsTest.kt`, `LoginVpnHintContractTest.kt` | `IMPLEMENTED` |
+| **FR-014** | `:app` | `LocalNetworkPermission.kt`, `AndroidLocalNetworkPermissionGateway.kt`, `MainActivity.kt`, `RouterRepository.kt`, `RouterLatencyProber.kt` | `LocalNetworkPermissionTest.kt`, `LoginPermissionGateTest.kt`, `RouterLatencyProberTest.kt`, `LocalNetworkPermissionInstrumentedTest.kt` | `IMPLEMENTED` |
+| **FR-015** | `:app` | `NetworkDiagnostics.kt`, `LoginScreen.kt`, `DashboardScreen.kt`, `DevicesScreen.kt`, `NetworkDiagnosticsScreen.kt` | `NetworkDiagnosticsTest.kt`, `LoginVpnHintContractTest.kt`, `NetworkHealthAnalyzerTest.kt` | `IMPLEMENTED` |
 | **FR-016** | `:app` | `SettingsScreen.kt`, `SettingsViewModel.kt`, `SettingsStore.kt` | `SettingsViewModelTest.kt`, `NavigationInstrumentedTest.kt`, `Mission11ModernizationTest.kt` | `IMPLEMENTED` |
-| **FR-017** | `:app` | `SpeedTestScreen.kt`, `SpeedTestViewModel.kt`, `WifiLinkInfoProvider.kt`, `SpeedTestEngineFactory.kt` | `SpeedTestEngineFactoryTest.kt`, `SpeedTestPresentationTest.kt`, `SpeedTestInstrumentedTest.kt`, `Mission12BoundaryTest.kt` | `IMPLEMENTED` |
-| **FR-018** | `:app` | `SpeedTestScreen.kt`, `SpeedTestViewModel.kt`, `SpeedTestHistoryStore.kt` | `SpeedTestViewModelTest.kt`, `SpeedTestInstrumentedTest.kt` | `IMPLEMENTED` |
-| **FR-019** | `:app` | `LibreSpeedEngine.kt`, `LibreSpeedClient.kt`, `SpeedTestCalculator.kt`, `SpeedTestBudget.kt`, `SpeedTestPolicy.kt` | `LibreSpeedEngineTest.kt`, `LibreSpeedUploadTest.kt`, `SpeedTestCalculatorTest.kt`, `SpeedTestBudgetTest.kt`, `SpeedTestEndpointValidatorTest.kt`, `SpeedTestHttpsPingTest.kt` | `IMPLEMENTED` |
-| **FR-020** | `:app` | `SpeedTestEngine.kt` (`SpeedTestRepository`), `SpeedTestViewModel.kt` | `SpeedTestRepositoryConcurrencyTest.kt`, `SpeedTestRepositoryLifecycleTest.kt`, `SpeedTestRepositoryBackstopTest.kt`, `SpeedTestNetworkLossRepoTest.kt`, `SpeedTestReuseTest.kt` | `IMPLEMENTED` |
-| **FR-021** | `:app` | `SpeedTestHistoryStore.kt`, `SpeedTestViewModel.kt`, `SpeedTestScreen.kt` | `SpeedTestViewModelTest.kt`, `SpeedTestPresentationTest.kt` | `IMPLEMENTED` |
-| **FR-022** | `:router-core`, `:app` | `ZltRouterClient.kt`, `DashboardScreen.kt`, `SettingsScreen.kt` | `WifiFilterReadOnlyBoundaryTest.kt`, `FirewallMacFilterClientTest.kt`, `Mission11BoundaryTest.kt` | `IMPLEMENTED` |
-| **FR-023** | `:poc-cli` | `Main.kt`, `CommandJournal.kt`, `*Renderer.kt` | `CliAllowlistTest.kt`, `CommandJournalTest.kt`, `DiagnosticRendererTest.kt`, `RendererTest.kt`, `fake_router_scenarios.py` | `IMPLEMENTED` |
-| **NFR-001..015** | Tous | `AndroidManifest.xml`, `network_security_config.xml`, `app/build.gradle.kts`, `AndroidWifiNetworkRouteProvider.kt`, `WifiAdminApplication.kt` | `SpeedTestRoutingTest.kt`, `SpeedTestBudgetTest.kt`, `AccessibilityPresentationTest.kt`, `DeviceAccessibilityInstrumentedTest.kt`, builds Debug & Release | `IMPLEMENTED` |
+| **FR-017** | `:app` | `WifiLinkInfoProvider.kt`, `NetworkDiagnosticsViewModel.kt`, `NetworkDiagnosticsScreen.kt` | `WifiStandardLabelTest.kt`, `NetworkDiagnosticsViewModelTest.kt` | `IMPLEMENTED` |
+| **FR-018** | `:app` | `RouterLatencyProber.kt`, `AndroidWifiNetworkRouteProvider.kt`, `NetworkDiagnosticsViewModel.kt` | `RouterLatencyProberTest.kt`, `NetworkDiagnosticsViewModelTest.kt` | `IMPLEMENTED` |
+| **FR-019** | `:app` | `NetworkHealthAnalyzer.kt`, `NetworkDiagnosticsPresentation.kt`, `NetworkDiagnosticsScreen.kt` | `NetworkHealthAnalyzerTest.kt`, `NetworkDiagnosticsViewModelTest.kt` | `IMPLEMENTED` |
+| **FR-020** | `:app` | `NetworkDiagnosticsViewModel.kt`, `SessionNavigation.kt` | `NetworkDiagnosticsViewModelTest.kt`, `SessionNavigationTest.kt` | `IMPLEMENTED` |
+| **FR-021** | `:router-core`, `:app` | `ZltRouterClient.kt`, `DashboardScreen.kt`, `SettingsScreen.kt` | `WifiFilterReadOnlyBoundaryTest.kt`, `FirewallMacFilterClientTest.kt`, `Mission11BoundaryTest.kt` | `IMPLEMENTED` |
+| **FR-022** | `:poc-cli` | `Main.kt`, `CommandJournal.kt`, `*Renderer.kt` | `CliAllowlistTest.kt`, `CommandJournalTest.kt`, `DiagnosticRendererTest.kt`, `RendererTest.kt`, `fake_router_scenarios.py` | `IMPLEMENTED` |
+| **NFR-001..015** | Tous | `AndroidManifest.xml`, `app/build.gradle.kts`, `AndroidWifiNetworkRouteProvider.kt`, `WifiAdminApplication.kt` | `RouterLatencyProberTest.kt`, `Mission09BoundaryTest.kt`, `Mission10BoundaryTest.kt`, `AccessibilityPresentationTest.kt`, `DeviceAccessibilityInstrumentedTest.kt`, builds Debug & Release | `IMPLEMENTED` |

@@ -1,4 +1,4 @@
-package dev.wifiadmin.app.data.speedtest
+package dev.wifiadmin.app.data.diagnostics
 
 import android.net.wifi.ScanResult
 import org.junit.Assert.assertEquals

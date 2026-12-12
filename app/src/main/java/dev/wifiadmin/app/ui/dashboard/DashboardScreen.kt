@@ -71,7 +71,7 @@ import dev.wifiadmin.router.WifiBand
 fun DashboardScreen(
     viewModel: DashboardViewModel,
     onSeeActives: (() -> Unit)? = null,
-    onOpenSpeedTest: (() -> Unit)? = null,
+    onOpenDiagnostics: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     localNetworkPermissionState: dev.wifiadmin.app.data.LocalNetworkPermissionState? = null,
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
@@ -112,7 +112,7 @@ fun DashboardScreen(
                 DashboardContent(
                     state = state,
                     onSeeActives = onSeeActives,
-                    onOpenSpeedTest = onOpenSpeedTest,
+                    onOpenDiagnostics = onOpenDiagnostics,
                     localNetworkPermissionState = localNetworkPermissionState,
                     onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
                     onOpenAppSettings = onOpenAppSettings,
@@ -134,7 +134,7 @@ private fun dashboardSubtitle(state: DashboardUiState): String? {
 internal fun DashboardContent(
     state: DashboardUiState,
     onSeeActives: (() -> Unit)? = null,
-    onOpenSpeedTest: (() -> Unit)? = null,
+    onOpenDiagnostics: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     localNetworkPermissionState: dev.wifiadmin.app.data.LocalNetworkPermissionState? = null,
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
@@ -368,8 +368,8 @@ internal fun DashboardContent(
             }
         }
 
-        if (onOpenSpeedTest != null) {
-            item(key = "speedtest", contentType = "hero") {
+        if (onOpenDiagnostics != null) {
+            item(key = "diagnostics", contentType = "hero") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -381,17 +381,17 @@ internal fun DashboardContent(
                         verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
                     ) {
                         Text(
-                            text = "Test de vitesse Internet",
+                            text = "Diagnostic Wi-Fi & Santé",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Text(
-                            text = "Mesure Internet indisponible dans cette version ; liaison Wi-Fi disponible.",
+                            text = "Liaison Wi-Fi locale, latence vers le routeur et appareils à signal faible.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
-                        TextButton(onClick = onOpenSpeedTest) {
-                            Text("Ouvrir le test de vitesse")
+                        TextButton(onClick = onOpenDiagnostics) {
+                            Text("Ouvrir le diagnostic")
                         }
                     }
                 }

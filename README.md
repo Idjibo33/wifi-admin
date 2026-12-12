@@ -12,7 +12,7 @@ Application Android native (Kotlin / Jetpack Compose) d'administration locale et
 - **Authentification locale sécurisée** : détection automatique de la passerelle Wi-Fi, challenge-response `SHA-256` (`cmd 232` + `cmd 100`), gestion du verrouillage 180 s, mot de passe conservé uniquement en mémoire le temps de la connexion.
 - **Tableau de bord et liste des appareils** : fusion déterministe des baux DHCP (`cmd 223`) et associations Wi-Fi 2,4 GHz (`cmd 224`) et 5 GHz (`cmd 225`), recherche locale, filtrage par bande/filaire, tri persistant, renommage local par routeur et dernière observation.
 - **Résilience réseau & Android 17+** : polling unique coordonné (`30 s`, fraîcheur `25 s`, backoff), cache local sécurisé (`noBackupFilesDir`), détection des changements de réseau Wi-Fi et VPN, gestion native de la permission runtime `ACCESS_LOCAL_NETWORK` (API 37+).
-- **Module SpeedTest LibreSpeed (`READY WITH LIMITATIONS`)** : mesure manuelle Latence/Jitter, Download (`20 Mio` max, warm-up `256 Kio`) et Upload (`10 Mio` max, streaming sans `Content-Length`), durée globale plafonnée à `30 s`, routage Wi-Fi exclusif (zéro repli cellulaire), consentement explicite, historique local borné (20 entrées / 30 jours). **Désactivé par défaut en Release** (`SPEEDTEST_BASE_URL = ""`).
+- **Diagnostic Wi-Fi & Santé du réseau local (100 % local)** : qualité en temps réel de la liaison Wi-Fi du téléphone (RSSI, bande `2,4/5/6 GHz`, norme `Wi-Fi 4/5/6/6E/7`, débits PHY Rx/Tx), mesure manuelle de la **latence locale (RTT TCP) vers le routeur** (5 sondes, médiane, min/max, jitter, routage Wi-Fi exclusif sans repli cellulaire, zéro serveur externe), détection VPN et bilan des appareils Wi-Fi à signal faible (`RSSI < -75 dBm`).
 - **Lecture seule stricte sur le routeur** : aucune commande d'écriture n'est envoyée par l'application Android.
 
 ---
@@ -23,7 +23,7 @@ Application Android native (Kotlin / Jetpack Compose) d'administration locale et
 wifi-admin-app/
 ├── router-core/     # Bibliothèque JVM pure : protocole ZLT, parsers, fusion appareils, diagnostics MAC
 ├── poc-cli/         # Outil CLI JVM de diagnostic lecture seule (console, json, diagnostic anonymisé)
-├── app/             # Application Android Jetpack Compose (MVVM, repositories, SpeedTest, stores)
+├── app/             # Application Android Jetpack Compose (MVVM, repositories, diagnostics Wi-Fi, stores)
 ├── infra/           # Banc LibreSpeed + Caddy local (Docker) pour validation Debug uniquement
 ├── tools/           # Faux routeurs Python et scénarios de validation hors ligne
 └── docs/            # PRD, architecture, protocole routeur, analyses firmware et rapports de missions
@@ -43,17 +43,6 @@ wifi-admin-app/
 # Compilation Debug APK + vérification Kotlin Release
 ./gradlew assembleDebug compileReleaseKotlin --offline --rerun-tasks
 ```
-
-### Configuration Debug du SpeedTest
-
-En **Release**, `BuildConfig.SPEEDTEST_BASE_URL` est vide (`DisabledSpeedTestEngine`, zéro requête externe).  
-En **Debug**, l'URL peut être surchargée au build (jamais committée) :
-
-```bash
-./gradlew assembleDebug -Pwifiadmin.speedtestBaseUrl=https://<hote-local>:8443 --offline
-```
-
-Les plafonds de production (`20 Mio` DL / `10 Mio` UL / `30 s`) sont la source de vérité unique (`SpeedTestPolicy` + `SpeedTestBudget.fromCaps`) et ne peuvent jamais être élargis par propriété Gradle.
 
 ---
 
@@ -80,7 +69,7 @@ python3 tools/fake_router_expiry_scenarios.py
 - Mot de passe administrateur et `sessionId` jamais persistés ni journalisés.
 - `android:allowBackup="false"`, snapshots et noms personnalisés stockés dans `noBackupFilesDir`.
 - Seules 3 permissions déclarées : `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_LOCAL_NETWORK`.
-- Zéro télémétrie, zéro appel `getIP.php` / `telemetry.php`, redirections HTTP/HTTPS désactivées sur le SpeedTest, CA locale de développement isolée dans `app/src/debug/`.
+- Zéro serveur externe, zéro télémétrie, aucun appel Internet sortant ; l'application communique uniquement avec le routeur sur le réseau local Wi-Fi.
 
 ---
 
@@ -90,7 +79,6 @@ python3 tools/fake_router_expiry_scenarios.py
 - **Verrouillage 180 s du routeur** : après un échec d'authentification, le routeur ZLT refuse toute connexion pendant 180 secondes ; l'application affiche le temps restant et suspend le polling automatiquement.
 - **Android 17+ (`ACCESS_LOCAL_NETWORK`)** : si la connexion à `192.168.1.1` échoue avec une erreur de permission, autoriser l'accès au réseau local depuis le bandeau dédié ou les réglages Android.
 - **VPN actif** : un VPN peut détourner le trafic LAN et empêcher l'accès au routeur ; désactiver temporairement le VPN ou exclure l'application en split-tunneling.
-- **SpeedTest plafonné sur liens rapides** : sur des connexions rapides (> ~15 Mbps DL / ~7,5 Mbps UL), les plafonds de sécurité (`20 Mio` / `10 Mio`) peuvent être atteints avant la fenêtre de stabilisation de `11 s` ; le résultat est alors affiché comme mesure plancher (`VOLUME_CAP`).
 
 ---
 

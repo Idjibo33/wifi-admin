@@ -93,9 +93,6 @@ class MainActivity : ComponentActivity() {
                 app.container.routerRepository.onLocalNetworkPermissionGranted()
             } else if (after.blocksLocalNetwork) {
                 app.container.routerRepository.onLocalNetworkPermissionRevoked()
-                // Annule aussi un benchmark en cours même sans session routeur
-                // ouverte (le repository seul ne notifie que session ouverte).
-                app.container.speedTestRepository.onLocalNetworkPermissionRevoked()
             }
         }
     }

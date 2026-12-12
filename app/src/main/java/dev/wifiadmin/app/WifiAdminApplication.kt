@@ -13,14 +13,12 @@ import dev.wifiadmin.app.data.RouterAddressResolver
 import android.net.ConnectivityManager
 import dev.wifiadmin.app.data.RouterRepository
 import dev.wifiadmin.app.data.SettingsStore
-import dev.wifiadmin.app.data.speedtest.AndroidWifiLinkInfoProvider
-import dev.wifiadmin.app.data.speedtest.AndroidWifiNetworkRouteProvider
-import dev.wifiadmin.app.data.speedtest.SpeedTestBudget
-import dev.wifiadmin.app.data.speedtest.SpeedTestEngineFactory
-import dev.wifiadmin.app.data.speedtest.SpeedTestPolicy
-import dev.wifiadmin.app.data.speedtest.SpeedTestPreferencesStore
-import dev.wifiadmin.app.data.speedtest.SpeedTestRepository
-import dev.wifiadmin.app.data.speedtest.WifiLinkInfoProvider
+import dev.wifiadmin.app.data.diagnostics.AndroidWifiLinkInfoProvider
+import dev.wifiadmin.app.data.diagnostics.AndroidWifiNetworkRouteProvider
+import dev.wifiadmin.app.data.diagnostics.RouterLatencyProber
+import dev.wifiadmin.app.data.diagnostics.TcpRouterLatencyProber
+import dev.wifiadmin.app.data.diagnostics.WifiLinkInfoProvider
+import dev.wifiadmin.app.data.diagnostics.WifiNetworkRouteProvider
 import dev.wifiadmin.app.data.SnapshotStore
 import dev.wifiadmin.app.data.SystemAppClock
 import kotlinx.coroutines.CoroutineScope
@@ -138,42 +136,17 @@ class AppContainer(application: Application) {
         connectivity = application.getSystemService(ConnectivityManager::class.java)!!
     )
 
-    /**
-     * The one transfer budget shared by the engine and the repository.
-     *
-     * Debug builds may lower the caps through Gradle properties; release
-     * builds always keep [SpeedTestBudget.production]. Using a single
-     * instance is required: the engine stops the bytes, the repository
-     * enforces the duration and the backstop.
-     */
-    val speedTestPolicy: SpeedTestPolicy = SpeedTestBudget.fromCaps(
-        maxDownloadBytes = BuildConfig.SPEEDTEST_MAX_DOWNLOAD_BYTES,
-        maxUploadBytes = BuildConfig.SPEEDTEST_MAX_UPLOAD_BYTES,
-        maxDurationMillis = BuildConfig.SPEEDTEST_MAX_DURATION_MILLIS,
+    /** Binds local diagnostic probes to the validated Wi-Fi network (never cellular). */
+    val wifiNetworkRouteProvider: WifiNetworkRouteProvider = AndroidWifiNetworkRouteProvider(
+        connectivity = application.getSystemService(ConnectivityManager::class.java)!!,
+        monitor = networkMonitor,
     )
 
-    /** The Internet speed test engine: disabled until an endpoint is configured.
-     * Runs are bound to the selected Wi-Fi network (sockets + DNS). */
-    val speedTestEngine: dev.wifiadmin.app.data.speedtest.SpeedTestEngine =
-        SpeedTestEngineFactory.create(
-            BuildConfig.SPEEDTEST_BASE_URL,
-            policy = speedTestPolicy,
-            routeProvider = AndroidWifiNetworkRouteProvider(
-                connectivity = application.getSystemService(ConnectivityManager::class.java)!!,
-                monitor = networkMonitor,
-            ),
-        )
-
-    val speedTestPreferences: SpeedTestPreferencesStore = SpeedTestPreferencesStore(application)
-
-    val speedTestRepository: SpeedTestRepository = SpeedTestRepository(
-        engine = speedTestEngine,
-        monitor = networkMonitor,
-        linkProvider = wifiLinkInfoProvider,
-        clock = clock,
-        scope = applicationScope,
-        policy = speedTestPolicy,
+    /** On-demand local TCP RTT prober to the LAN router (zero external servers). */
+    val routerLatencyProber: RouterLatencyProber = TcpRouterLatencyProber(
+        routeProvider = wifiNetworkRouteProvider,
         localNetworkPermissionGateway = localNetworkPermissionGateway,
+        clock = clock,
     )
 
     /**
@@ -205,11 +178,9 @@ class AppContainer(application: Application) {
         // network must not delay the reads.
         routerRepository.onNetworkRestored = refreshCoordinator::resetFailures
 
-        // Révocation : suspension du polling + annulation du speed test en
-        // cours. Jamais de retry agressif, jamais de timeout répété.
+        // Révocation : suspension du polling. Jamais de retry agressif, jamais de timeout répété.
         routerRepository.onLocalNetworkPermissionRevoked = {
             refreshCoordinator.stopPolling()
-            speedTestRepository.onLocalNetworkPermissionRevoked()
         }
 
         // Réaccord : les échecs causés par l'absence d'autorisation sont
