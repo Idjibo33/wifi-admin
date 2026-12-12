@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -177,6 +178,11 @@ fun LoginScreen(
                         wasDetected = state.hostWasDetected,
                     )
 
+                    val fieldColors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = WifiAdminGlass.colors.elevatedFill,
+                        unfocusedContainerColor = WifiAdminGlass.colors.standardFill,
+                    )
+
                     OutlinedTextField(
                         value = state.username,
                         onValueChange = viewModel::onUsernameChanged,
@@ -184,6 +190,7 @@ fun LoginScreen(
                         singleLine = true,
                         enabled = !state.isConnecting,
                         shape = RoundedCornerShape(WifiDims.RadiusMd),
+                        colors = fieldColors,
                         leadingIcon = {
                             Icon(Icons.Default.Person, contentDescription = null)
                         },
@@ -204,6 +211,7 @@ fun LoginScreen(
                         singleLine = true,
                         enabled = !state.isConnecting,
                         shape = RoundedCornerShape(WifiDims.RadiusMd),
+                        colors = fieldColors,
                         leadingIcon = {
                             Icon(Icons.Default.Lock, contentDescription = null)
                         },

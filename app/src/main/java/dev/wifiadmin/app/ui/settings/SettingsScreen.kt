@@ -49,6 +49,7 @@ import dev.wifiadmin.app.ui.components.DetailRow
 import dev.wifiadmin.app.ui.components.GlassBackdrop
 import dev.wifiadmin.app.ui.components.GlassSurface
 import dev.wifiadmin.app.ui.components.GlassTier
+import dev.wifiadmin.app.ui.components.rememberLocalPhoneName
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
@@ -70,6 +71,7 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     val glass = WifiAdminGlass.colors
+    val phoneName = rememberLocalPhoneName()
 
     val canSave = !state.isSaving && state.username.isNotBlank()
 
@@ -135,11 +137,6 @@ fun SettingsScreen(
                         color = glass.signalGood,
                     )
                 }
-                Text(
-                    text = "Le mot de passe n'est pas conservé. Saisissez-le à chaque connexion depuis l'écran de connexion.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
 
             SettingsSection(title = "Session") {
@@ -172,35 +169,13 @@ fun SettingsScreen(
             }
 
             SettingsSection(title = "Informations techniques") {
+                DetailRow("Cet appareil", phoneName)
+                HorizontalDivider(color = glass.divider)
                 DetailRow("Type de routeur", routerDisplayName)
                 HorizontalDivider(color = glass.divider)
                 DetailRow("Version de l'application", appVersionName)
                 HorizontalDivider(color = glass.divider)
                 DetailRow("Mode d'accès", "Lecture seule — local uniquement")
-            }
-
-            GlassSurface(
-                tier = GlassTier.Standard,
-                shape = RoundedCornerShape(WifiDims.RadiusCard),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(WifiDims.Space4),
-                    horizontalArrangement = Arrangement.spacedBy(WifiDims.Space3),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        modifier = Modifier.size(WifiDims.IconBanner),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = "Le filtrage MAC Wi-Fi n'est pas pris en charge par ce firmware routeur. " +
-                            "Aucune action de filtrage ou de modification réseau n'est donc proposée dans l'application.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
         }
     }

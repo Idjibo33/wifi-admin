@@ -42,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,11 +72,11 @@ import dev.wifiadmin.app.data.LocalNetworkPermissionState
 import dev.wifiadmin.app.ui.components.AppTopBar
 import dev.wifiadmin.app.ui.components.CachedDataBanner
 import dev.wifiadmin.app.ui.components.DetailRow
+import dev.wifiadmin.app.ui.components.DeviceIconBadge
 import dev.wifiadmin.app.ui.components.EmptyState
 import dev.wifiadmin.app.ui.components.GlassBackdrop
 import dev.wifiadmin.app.ui.components.GlassSurface
 import dev.wifiadmin.app.ui.components.GlassTier
-import dev.wifiadmin.app.ui.components.LAST_SEEN_EXPLANATION
 import dev.wifiadmin.app.ui.components.NEVER_SEEN_MESSAGE
 import dev.wifiadmin.app.ui.components.ScreenContent
 import dev.wifiadmin.app.ui.components.SectionHeader
@@ -85,8 +86,8 @@ import dev.wifiadmin.app.ui.components.VpnNoticeCard
 import dev.wifiadmin.app.ui.components.badgeColor
 import dev.wifiadmin.app.ui.components.cachedBadgeColor
 import dev.wifiadmin.app.ui.components.cachedLabel
+import dev.wifiadmin.app.ui.components.deviceCategoryIcon
 import dev.wifiadmin.app.ui.components.deviceEmptyMessage
-import dev.wifiadmin.app.ui.components.explanation
 import dev.wifiadmin.app.ui.components.formatLastSeen
 import dev.wifiadmin.app.ui.components.formatSnapshotDate
 import dev.wifiadmin.app.ui.components.label
@@ -163,11 +164,14 @@ fun DevicesScreen(
         state.rows.firstOrNull { it.key != null && it.key == current.key } ?: current
     }
     if (row != null) {
+        val glass = WifiAdminGlass.colors
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { selectedRow = null },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(topStart = WifiDims.RadiusHero, topEnd = WifiDims.RadiusHero),
+            containerColor = glass.elevatedFill,
+            scrimColor = Color.Black.copy(alpha = if (glass.isDark) 0.42f else 0.28f),
         ) {
             DeviceDetailSheet(
                 row = row,
@@ -296,6 +300,10 @@ fun DeviceList(
                 placeholder = { Text("Nom, adresse IP ou MAC") },
                 singleLine = true,
                 shape = RoundedCornerShape(WifiDims.RadiusMd),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = WifiAdminGlass.colors.elevatedFill,
+                    unfocusedContainerColor = WifiAdminGlass.colors.standardFill,
+                ),
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null)
                 },
@@ -480,6 +488,15 @@ private fun DeviceCard(
                 .padding(horizontal = WifiDims.Space4, vertical = WifiDims.CardPaddingV),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            DeviceIconBadge(
+                icon = deviceCategoryIcon(
+                    displayName = row.displayName,
+                    originalName = row.originalName,
+                    isCabled = device.presence == DevicePresence.CABLED,
+                ),
+                highlighted = device.presence == DevicePresence.ACTIVE || device.presence == DevicePresence.CABLED,
+            )
+            Spacer(Modifier.width(WifiDims.Space3))
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -699,6 +716,15 @@ internal fun DeviceDetailSheet(
                 verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    DeviceIconBadge(
+                        icon = deviceCategoryIcon(
+                            displayName = row.displayName,
+                            originalName = row.originalName,
+                            isCabled = device.presence == DevicePresence.CABLED,
+                        ),
+                        highlighted = device.presence == DevicePresence.ACTIVE || device.presence == DevicePresence.CABLED,
+                    )
+                    Spacer(Modifier.width(WifiDims.Space3))
                     Text(
                         text = row.displayName,
                         style = MaterialTheme.typography.headlineSmall,
@@ -784,11 +810,6 @@ internal fun DeviceDetailSheet(
             value = if (cached) device.presence.cachedLabel() else device.presence.label(),
             modifier = Modifier.testTag("device_detail_state"),
         )
-        Text(
-            text = device.presence.explanation(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
 
         if (cached) {
             Text(
@@ -821,13 +842,6 @@ internal fun DeviceDetailSheet(
             },
             modifier = Modifier.testTag("device_detail_last_seen"),
         )
-        if (lastSeen != null) {
-            Text(
-                text = LAST_SEEN_EXPLANATION,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
 
         HorizontalDivider(color = WifiAdminGlass.colors.divider)
 

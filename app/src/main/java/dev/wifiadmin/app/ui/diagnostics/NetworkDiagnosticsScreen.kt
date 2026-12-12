@@ -53,6 +53,7 @@ import dev.wifiadmin.app.data.diagnostics.WifiLinkInfo
 import dev.wifiadmin.app.ui.components.AppTopBar
 import dev.wifiadmin.app.ui.components.BandDistributionBar
 import dev.wifiadmin.app.ui.components.DetailRow
+import dev.wifiadmin.app.ui.components.DeviceIconBadge
 import dev.wifiadmin.app.ui.components.GlassBackdrop
 import dev.wifiadmin.app.ui.components.GlassPill
 import dev.wifiadmin.app.ui.components.GlassSurface
@@ -60,7 +61,9 @@ import dev.wifiadmin.app.ui.components.GlassTier
 import dev.wifiadmin.app.ui.components.SectionHeader
 import dev.wifiadmin.app.ui.components.SignalBars
 import dev.wifiadmin.app.ui.components.SignalGauge
+import dev.wifiadmin.app.ui.components.deviceCategoryIcon
 import dev.wifiadmin.app.ui.components.formatSnapshotDate
+import dev.wifiadmin.app.ui.components.rememberLocalPhoneName
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
@@ -126,6 +129,7 @@ internal fun NetworkDiagnosticsContent(
 ) {
     val summary = state.healthSummary
     val glass = WifiAdminGlass.colors
+    val phoneName = rememberLocalPhoneName()
     val permissionBlocked = localNetworkPermissionState?.blocksLocalNetwork == true
 
     LazyColumn(
@@ -244,6 +248,10 @@ internal fun NetworkDiagnosticsContent(
                     HorizontalDivider(color = glass.divider)
 
                     DetailRow(
+                        label = "Cet appareil",
+                        value = phoneName,
+                    )
+                    DetailRow(
                         label = "Débit liaison (Rx)",
                         value = NetworkDiagnosticsPresentation.formatLinkRate(state.wifiLink),
                     )
@@ -288,11 +296,6 @@ internal fun NetworkDiagnosticsContent(
                             modifier = Modifier.semantics { heading() },
                         )
                     }
-                    Text(
-                        text = "Mesure locale (5 sondes TCP vers la passerelle) sans aucun serveur externe.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
 
                     val result = state.latencyResult
                     if (result != null) {
@@ -518,34 +521,6 @@ internal fun NetworkDiagnosticsContent(
                     onClick = onOpenDevices,
                 )
             }
-        } else if (state.hasSnapshot) {
-            item(key = "no-weak-devices") {
-                GlassSurface(
-                    tier = GlassTier.Standard,
-                    shape = RoundedCornerShape(WifiDims.RadiusCard),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(WifiDims.Space4),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(WifiDims.Space3),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(WifiDims.IconBanner),
-                            tint = glass.signalGood,
-                        )
-                        Text(
-                            text = "Aucun appareil Wi-Fi actif n'est en signal faible (< -75 dBm).",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -600,8 +575,12 @@ private fun WeakSignalDeviceCard(
                 .fillMaxWidth()
                 .padding(WifiDims.Space4),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(WifiDims.Space3),
         ) {
+            DeviceIconBadge(
+                icon = deviceCategoryIcon(displayName = device.displayName),
+                highlighted = false,
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(WifiDims.Space1),

@@ -142,7 +142,6 @@ internal fun DashboardContent(
 ) {
     val snapshot = state.snapshot
     val glass = WifiAdminGlass.colors
-    var macExpanded by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -345,73 +344,8 @@ internal fun DashboardContent(
                         band24Count = state.band24Count,
                         band5Count = state.band5Count,
                     )
-                    Text(
-                        text = "Un appareil bi-bande est compté dans les deux bandes. La somme des bandes peut donc dépasser le total.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
-        }
-
-        // Subtle shortcut to local Wi-Fi Diagnostics (standard tier, no competing hero)
-        if (onOpenDiagnostics != null) {
-            item(key = "diagnostics", contentType = "shortcut") {
-                GlassSurface(
-                    tier = GlassTier.Standard,
-                    shape = RoundedCornerShape(WifiDims.RadiusCard),
-                    onClick = onOpenDiagnostics,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(WifiDims.Space4),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(WifiDims.Space3),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.NetworkCheck,
-                            contentDescription = null,
-                            modifier = Modifier.size(WifiDims.IconMd),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Text(
-                                text = "Diagnostic Wi-Fi & Santé",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "Qualité de votre liaison, latence locale et signaux faibles.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Ouvrir le diagnostic",
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Transparent firmware limitation note (collapsed by default)
-        item(key = "mac-filtering", contentType = "info") {
-            InfoNoticeCard(
-                title = "Mode lecture seule",
-                body = "Ce firmware routeur ne permet pas le filtrage MAC Wi-Fi depuis l'application. " +
-                    "WiFi Admin fonctionne donc en lecture seule : il observe les appareils connectés et la qualité du signal " +
-                    "sans pouvoir restreindre ou autoriser un accès réseau.",
-                expanded = macExpanded,
-                onToggle = { macExpanded = !macExpanded },
-            )
         }
     }
 }
