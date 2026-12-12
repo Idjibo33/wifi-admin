@@ -1,6 +1,6 @@
 package dev.wifiadmin.app.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import dev.wifiadmin.app.data.VPN_MAY_AFFECT_MESSAGE
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiDims
+import dev.wifiadmin.app.ui.theme.WifiMotion
 
 /**
  * Hierarchy of glass surfaces in WiFi Admin.
@@ -85,17 +86,39 @@ fun GlassBackdrop(
 
 @Composable
 private fun AtmosphericBackdropLayer(glass: dev.wifiadmin.app.ui.theme.GlassColors) {
+    val transitionMs = rememberFadeMillis(WifiMotion.DurationMedium)
+    val backdropTop by animateColorAsState(
+        targetValue = glass.backdropTop,
+        animationSpec = tween(transitionMs, easing = WifiMotion.StandardEasing),
+        label = "BackdropTop",
+    )
+    val backdropBottom by animateColorAsState(
+        targetValue = glass.backdropBottom,
+        animationSpec = tween(transitionMs, easing = WifiMotion.StandardEasing),
+        label = "BackdropBottom",
+    )
+    val orbPrimary by animateColorAsState(
+        targetValue = glass.orbPrimary,
+        animationSpec = tween(transitionMs, easing = WifiMotion.StandardEasing),
+        label = "OrbPrimary",
+    )
+    val orbSecondary by animateColorAsState(
+        targetValue = glass.orbSecondary,
+        animationSpec = tween(transitionMs, easing = WifiMotion.StandardEasing),
+        label = "OrbSecondary",
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .drawWithCache {
                 val verticalBg = Brush.verticalGradient(
-                    colors = listOf(glass.backdropTop, glass.backdropBottom)
+                    colors = listOf(backdropTop, backdropBottom)
                 )
                 val topRightCenter = Offset(x = size.width * 0.85f, y = size.height * 0.14f)
                 val topRightRadius = size.minDimension * 0.78f
                 val topRightBrush = Brush.radialGradient(
-                    colors = listOf(glass.orbPrimary, Color.Transparent),
+                    colors = listOf(orbPrimary, Color.Transparent),
                     center = topRightCenter,
                     radius = topRightRadius,
                 )
@@ -103,7 +126,7 @@ private fun AtmosphericBackdropLayer(glass: dev.wifiadmin.app.ui.theme.GlassColo
                 val midLeftCenter = Offset(x = size.width * 0.12f, y = size.height * 0.46f)
                 val midLeftRadius = size.minDimension * 0.68f
                 val midLeftBrush = Brush.radialGradient(
-                    colors = listOf(glass.orbSecondary, Color.Transparent),
+                    colors = listOf(orbSecondary, Color.Transparent),
                     center = midLeftCenter,
                     radius = midLeftRadius,
                 )
@@ -112,7 +135,7 @@ private fun AtmosphericBackdropLayer(glass: dev.wifiadmin.app.ui.theme.GlassColo
                 val bottomRightRadius = size.minDimension * 0.74f
                 val bottomRightBrush = Brush.radialGradient(
                     colors = listOf(
-                        glass.orbPrimary.copy(alpha = glass.orbPrimary.alpha * 0.7f),
+                        orbPrimary.copy(alpha = orbPrimary.alpha * 0.7f),
                         Color.Transparent,
                     ),
                     center = bottomRightCenter,
@@ -234,9 +257,20 @@ fun BandDistributionBar(
     modifier: Modifier = Modifier,
 ) {
     val glass = WifiAdminGlass.colors
+    val durationMs = rememberFadeMillis(WifiMotion.DurationMedium)
     val total = (band24Count + band5Count).coerceAtLeast(1)
-    val ratio24 = band24Count.toFloat() / total.toFloat()
-    val ratio5 = band5Count.toFloat() / total.toFloat()
+    val target24 = if (band24Count > 0) (band24Count.toFloat() / total.toFloat()).coerceAtLeast(0.06f) else 0f
+    val target5 = if (band5Count > 0) (band5Count.toFloat() / total.toFloat()).coerceAtLeast(0.06f) else 0f
+    val animated24 by animateFloatAsState(
+        targetValue = target24,
+        animationSpec = tween(durationMs, easing = WifiMotion.StandardEasing),
+        label = "Band24Weight",
+    )
+    val animated5 by animateFloatAsState(
+        targetValue = target5,
+        animationSpec = tween(durationMs, easing = WifiMotion.StandardEasing),
+        label = "Band5Weight",
+    )
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -250,18 +284,18 @@ fun BandDistributionBar(
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            if (band24Count > 0) {
+            if (animated24 > 0.01f) {
                 Box(
                     modifier = Modifier
-                        .weight(ratio24.coerceAtLeast(0.06f))
+                        .weight(animated24)
                         .fillMaxSize()
                         .background(glass.band24, RoundedCornerShape(50))
                 )
             }
-            if (band5Count > 0) {
+            if (animated5 > 0.01f) {
                 Box(
                     modifier = Modifier
-                        .weight(ratio5.coerceAtLeast(0.06f))
+                        .weight(animated5)
                         .fillMaxSize()
                         .background(glass.band5, RoundedCornerShape(50))
                 )
@@ -316,19 +350,24 @@ fun SignalGauge(
         rssiDbm == null -> 0f
         else -> ((rssiDbm + 90f) / 55f).coerceIn(0.05f, 1f)
     }
-    val durationMs = rememberFadeMillis(240)
+    val durationMs = rememberFadeMillis(WifiMotion.DurationMedium)
     val animatedFraction by animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = tween(durationMillis = durationMs, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = durationMs, easing = WifiMotion.StandardEasing),
         label = "SignalGaugeFraction",
     )
 
-    val arcColor = when {
+    val targetArcColor = when {
         rssiDbm == null -> MaterialTheme.colorScheme.onSurfaceVariant
         rssiDbm >= -67 -> glass.signalGood
         rssiDbm >= -75 -> glass.signalMedium
         else -> glass.signalWeak
     }
+    val arcColor by animateColorAsState(
+        targetValue = targetArcColor,
+        animationSpec = tween(durationMillis = durationMs, easing = WifiMotion.StandardEasing),
+        label = "SignalGaugeColor",
+    )
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
     Box(

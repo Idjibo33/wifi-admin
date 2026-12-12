@@ -1,5 +1,8 @@
 package dev.wifiadmin.app.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +34,8 @@ import dev.wifiadmin.app.ui.components.GlassBackdrop
 import dev.wifiadmin.app.ui.components.GlassFloatingNavBar
 import dev.wifiadmin.app.ui.components.GlassNavigationRail
 import dev.wifiadmin.app.ui.components.NavDestination
+import dev.wifiadmin.app.ui.components.rememberFadeMillis
+import dev.wifiadmin.app.ui.theme.WifiMotion
 import dev.wifiadmin.app.ui.dashboard.DashboardScreen
 import dev.wifiadmin.app.ui.dashboard.DashboardViewModel
 import dev.wifiadmin.app.ui.devices.DevicesScreen
@@ -155,11 +160,18 @@ fun WifiAdminNavHost(
                 )
             }
 
+            val navEnterMs = rememberFadeMillis(WifiMotion.DurationShort)
+            val navExitMs = rememberFadeMillis(WifiMotion.DurationMicro)
+
             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                 NavHost(
                     navController = navController,
                     startDestination = Route.Login.path,
                     modifier = Modifier.fillMaxSize(),
+                    enterTransition = { fadeIn(tween(navEnterMs, easing = WifiMotion.DecelerateEasing)) },
+                    exitTransition = { fadeOut(tween(navExitMs, easing = WifiMotion.ExitEasing)) },
+                    popEnterTransition = { fadeIn(tween(navEnterMs, easing = WifiMotion.DecelerateEasing)) },
+                    popExitTransition = { fadeOut(tween(navExitMs, easing = WifiMotion.ExitEasing)) },
                 ) {
                     composable(Route.Login.path) {
                         val viewModel: LoginViewModel = viewModel(factory = viewModelFactory)

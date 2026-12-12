@@ -1,6 +1,12 @@
 package dev.wifiadmin.app.ui.devices
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -59,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -98,6 +106,7 @@ import dev.wifiadmin.app.ui.components.signalQualityLabel
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
+import dev.wifiadmin.app.ui.theme.WifiMotion
 import dev.wifiadmin.router.DevicePresence
 import dev.wifiadmin.router.DeviceSignal
 import dev.wifiadmin.router.RouterDevice
@@ -401,29 +410,45 @@ fun DeviceList(
                 )
             }
 
-            else -> LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(
-                    top = WifiDims.Space1,
-                    bottom = WifiDims.FloatingNavBottomInset,
-                ),
-                verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
-            ) {
-                groups.forEach { (section, sectionRows) ->
-                    item(key = "header-${section.name}", contentType = "header") {
-                        SectionHeader(title = section.title, count = sectionRows.size)
-                    }
-                    items(
-                        items = sectionRows,
-                        key = { it.key ?: "pos:${it.device.ip}|${it.device.mac}" },
-                        contentType = { "device" },
-                    ) { row ->
-                        DeviceCard(
-                            row = row,
-                            cached = state.isFromCache,
-                            nowMillis = nowMillis,
-                            onClick = { onDeviceClick(row) },
-                        )
+            else -> {
+                val animEnabled = dev.wifiadmin.app.ui.components.rememberAnimationEnabled()
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(
+                        top = WifiDims.Space1,
+                        bottom = WifiDims.FloatingNavBottomInset,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
+                ) {
+                    groups.forEach { (section, sectionRows) ->
+                        item(key = "header-${section.name}", contentType = "header") {
+                            SectionHeader(
+                                title = section.title,
+                                count = sectionRows.size,
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = if (animEnabled) tween(WifiMotion.DurationShort) else null,
+                                    fadeOutSpec = if (animEnabled) tween(WifiMotion.DurationMicro) else null,
+                                    placementSpec = if (animEnabled) tween(WifiMotion.DurationMedium) else null,
+                                ),
+                            )
+                        }
+                        items(
+                            items = sectionRows,
+                            key = { it.key ?: "pos:${it.device.ip}|${it.device.mac}" },
+                            contentType = { "device" },
+                        ) { row ->
+                            DeviceCard(
+                                row = row,
+                                cached = state.isFromCache,
+                                nowMillis = nowMillis,
+                                onClick = { onDeviceClick(row) },
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = if (animEnabled) tween(WifiMotion.DurationShort) else null,
+                                    fadeOutSpec = if (animEnabled) tween(WifiMotion.DurationMicro) else null,
+                                    placementSpec = if (animEnabled) tween(WifiMotion.DurationMedium) else null,
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -877,6 +902,12 @@ internal fun DeviceDetailSheet(
                     .fillMaxWidth()
                     .padding(horizontal = WifiDims.Space4, vertical = WifiDims.Space2),
             ) {
+                val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(WifiMotion.DurationShort)
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (detailsExpanded) 180f else 0f,
+                    animationSpec = tween(fadeMs, easing = WifiMotion.StandardEasing),
+                    label = "DetailsChevronRotation",
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -894,14 +925,23 @@ internal fun DeviceDetailSheet(
                         modifier = Modifier.heightIn(min = WifiDims.TouchMin),
                     ) {
                         Text(if (detailsExpanded) "Réduire" else "Voir tout")
+                        Spacer(Modifier.width(WifiDims.Space1))
+                        Icon(
+                            imageVector = Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .rotate(chevronRotation),
+                        )
                     }
                 }
 
-                val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(180)
                 AnimatedVisibility(
                     visible = detailsExpanded,
-                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(fadeMs)),
-                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(fadeMs)),
+                    enter = fadeIn(tween(fadeMs, easing = WifiMotion.DecelerateEasing)) +
+                        expandVertically(tween(fadeMs, easing = WifiMotion.DecelerateEasing)),
+                    exit = fadeOut(tween(fadeMs, easing = WifiMotion.ExitEasing)) +
+                        shrinkVertically(tween(fadeMs, easing = WifiMotion.ExitEasing)),
                 ) {
                     Column(modifier = Modifier.padding(bottom = WifiDims.Space2)) {
                         DetailRow(label = "Adresse MAC", value = device.mac)

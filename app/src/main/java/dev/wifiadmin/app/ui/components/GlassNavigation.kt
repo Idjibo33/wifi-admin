@@ -1,6 +1,7 @@
 package dev.wifiadmin.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiDims
+import dev.wifiadmin.app.ui.theme.WifiMotion
 
 /** Top-level navigation destination for the adaptive glass navigation shell. */
 data class NavDestination(
@@ -66,7 +68,7 @@ fun GlassFloatingNavBar(
 ) {
     val glass = WifiAdminGlass.colors
     val shape = RoundedCornerShape(WifiDims.RadiusNavPill)
-    val fadeMs = rememberFadeMillis(180)
+    val fadeMs = rememberFadeMillis(WifiMotion.DurationShort)
     val borderStroke = remember(glass) {
         BorderStroke(
             WifiDims.BorderHairline,
@@ -100,12 +102,17 @@ fun GlassFloatingNavBar(
                     val isSelected = currentRoute == dest.route
                     val pillColor by animateColorAsState(
                         targetValue = if (isSelected) glass.navActivePill else Color.Transparent,
-                        animationSpec = tween(fadeMs),
+                        animationSpec = tween(fadeMs, easing = WifiMotion.StandardEasing),
                         label = "NavPillColor",
+                    )
+                    val pillWidth by animateDpAsState(
+                        targetValue = if (isSelected) 56.dp else 36.dp,
+                        animationSpec = tween(fadeMs, easing = WifiMotion.StandardEasing),
+                        label = "NavPillWidth",
                     )
                     val contentColor by animateColorAsState(
                         targetValue = if (isSelected) glass.navActiveContent else glass.navInactiveContent,
-                        animationSpec = tween(fadeMs),
+                        animationSpec = tween(fadeMs, easing = WifiMotion.StandardEasing),
                         label = "NavContentColor",
                     )
 
@@ -125,7 +132,7 @@ fun GlassFloatingNavBar(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = 56.dp, height = 30.dp)
+                                .size(width = pillWidth, height = 30.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(pillColor),
                             contentAlignment = Alignment.Center,

@@ -1,5 +1,10 @@
 package dev.wifiadmin.app.ui.diagnostics
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,10 +67,12 @@ import dev.wifiadmin.app.ui.components.SignalBars
 import dev.wifiadmin.app.ui.components.SignalGauge
 import dev.wifiadmin.app.ui.components.deviceCategoryIcon
 import dev.wifiadmin.app.ui.components.formatSnapshotDate
+import dev.wifiadmin.app.ui.components.rememberFadeMillis
 import dev.wifiadmin.app.ui.components.rememberLocalPhoneName
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
+import dev.wifiadmin.app.ui.theme.WifiMotion
 
 /**
  * Local Wi-Fi Diagnostics & Network Health screen.
@@ -295,46 +302,63 @@ internal fun NetworkDiagnosticsContent(
                     }
 
                     val result = state.latencyResult
-                    if (result != null) {
-                        HorizontalDivider(color = glass.divider)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
-                        ) {
-                            LatencyMetricTile(
-                                label = "Médiane",
-                                value = result.medianMillis?.let { "$it ms" } ?: "—",
-                                modifier = Modifier.weight(1f),
-                            )
-                            LatencyMetricTile(
-                                label = "Gigue",
-                                value = NetworkDiagnosticsPresentation.formatJitter(result.jitterMillis),
-                                modifier = Modifier.weight(1f),
-                            )
-                            LatencyMetricTile(
-                                label = "Sondes",
-                                value = "${result.successfulProbes}/${result.totalProbes}",
-                                modifier = Modifier.weight(1f),
-                            )
+                    val latencyFadeMs = rememberFadeMillis(WifiMotion.DurationShort)
+                    val latencyPhase = when {
+                        state.isProbingLatency -> "probing"
+                        result != null -> "result"
+                        else -> "idle"
+                    }
+                    AnimatedContent(
+                        targetState = latencyPhase,
+                        transitionSpec = {
+                            fadeIn(tween(latencyFadeMs, easing = WifiMotion.DecelerateEasing)) togetherWith
+                                fadeOut(tween(latencyFadeMs, easing = WifiMotion.ExitEasing))
+                        },
+                        label = "LatencyPhaseTransition",
+                    ) { phase ->
+                        Column(verticalArrangement = Arrangement.spacedBy(WifiDims.Space2)) {
+                            if (phase == "result" && result != null) {
+                                HorizontalDivider(color = glass.divider)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
+                                ) {
+                                    LatencyMetricTile(
+                                        label = "Médiane",
+                                        value = result.medianMillis?.let { "$it ms" } ?: "—",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    LatencyMetricTile(
+                                        label = "Gigue",
+                                        value = NetworkDiagnosticsPresentation.formatJitter(result.jitterMillis),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    LatencyMetricTile(
+                                        label = "Sondes",
+                                        value = "${result.successfulProbes}/${result.totalProbes}",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                DetailRow(
+                                    label = "Qualité",
+                                    value = NetworkDiagnosticsPresentation.latencyHealthLabel(summary.latencyHealth),
+                                )
+                                DetailRow(
+                                    label = "Min / Max",
+                                    value = if (result.minMillis != null && result.maxMillis != null) {
+                                        "${result.minMillis} ms / ${result.maxMillis} ms"
+                                    } else {
+                                        "—"
+                                    },
+                                )
+                            } else if (phase == "idle" && state.latencyError == null) {
+                                Text(
+                                    text = "Aucune mesure effectuée pendant cette session.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                        DetailRow(
-                            label = "Qualité",
-                            value = NetworkDiagnosticsPresentation.latencyHealthLabel(summary.latencyHealth),
-                        )
-                        DetailRow(
-                            label = "Min / Max",
-                            value = if (result.minMillis != null && result.maxMillis != null) {
-                                "${result.minMillis} ms / ${result.maxMillis} ms"
-                            } else {
-                                "—"
-                            },
-                        )
-                    } else if (!state.isProbingLatency && state.latencyError == null) {
-                        Text(
-                            text = "Aucune mesure effectuée pendant cette session.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
 
                     state.latencyError?.let { error ->

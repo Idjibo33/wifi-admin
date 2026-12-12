@@ -1,6 +1,13 @@
 package dev.wifiadmin.app.ui.login
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +77,7 @@ import dev.wifiadmin.app.ui.components.LOCAL_NETWORK_PERMISSION_MESSAGE
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
+import dev.wifiadmin.app.ui.theme.WifiMotion
 
 /**
  * The connection screen.
@@ -261,6 +269,7 @@ fun LoginScreen(
                             .testTag("login_password_field"),
                     )
 
+                    val btnFadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(WifiMotion.DurationShort)
                     Button(
                         onClick = { viewModel.connect(state.host, state.username, password) },
                         enabled = canSubmit,
@@ -270,16 +279,27 @@ fun LoginScreen(
                             .heightIn(min = WifiDims.FieldMin)
                             .testTag("login_connect_button"),
                     ) {
-                        if (state.isConnecting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                            Spacer(Modifier.width(WifiDims.Space2))
-                            Text("Connexion…")
-                        } else {
-                            Text("Se connecter")
+                        AnimatedContent(
+                            targetState = state.isConnecting,
+                            transitionSpec = {
+                                fadeIn(tween(btnFadeMs, easing = WifiMotion.DecelerateEasing)) togetherWith
+                                    fadeOut(tween(btnFadeMs, easing = WifiMotion.ExitEasing))
+                            },
+                            label = "LoginButtonContent",
+                        ) { connecting ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (connecting) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                    Spacer(Modifier.width(WifiDims.Space2))
+                                    Text("Connexion…")
+                                } else {
+                                    Text("Se connecter")
+                                }
+                            }
                         }
                     }
                 }
@@ -416,11 +436,13 @@ private fun LoginResultMessage(
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
     onOpenAppSettings: (() -> Unit)? = null,
 ) {
-    val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(180)
+    val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(WifiMotion.DurationShort)
     AnimatedVisibility(
         visible = result != LoginResult.None && result != LoginResult.Success,
-        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(fadeMs)),
-        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(fadeMs)),
+        enter = fadeIn(tween(fadeMs, easing = WifiMotion.DecelerateEasing)) +
+            expandVertically(tween(fadeMs, easing = WifiMotion.DecelerateEasing)),
+        exit = fadeOut(tween(fadeMs, easing = WifiMotion.ExitEasing)) +
+            shrinkVertically(tween(fadeMs, easing = WifiMotion.ExitEasing)),
     ) {
         when (result) {
             LoginResult.None -> Unit

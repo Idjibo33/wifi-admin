@@ -1,5 +1,13 @@
 package dev.wifiadmin.app.ui.dashboard
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,9 +58,11 @@ import dev.wifiadmin.app.ui.components.StaleDataReason
 import dev.wifiadmin.app.ui.components.StatCard
 import dev.wifiadmin.app.ui.components.VpnNoticeCard
 import dev.wifiadmin.app.ui.components.formatSnapshotDate
+import dev.wifiadmin.app.ui.components.rememberFadeMillis
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
+import dev.wifiadmin.app.ui.theme.WifiMotion
 import dev.wifiadmin.router.DevicePresence
 import dev.wifiadmin.router.DeviceSignal
 import dev.wifiadmin.router.DeviceSnapshot
@@ -235,15 +245,28 @@ internal fun DashboardContent(
                         )
                     }
 
+                    val counterMs = rememberFadeMillis(WifiMotion.DurationShort)
                     Row(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
                     ) {
-                        Text(
-                            text = active.toString(),
-                            style = MaterialTheme.typography.displayLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        AnimatedContent(
+                            targetState = active,
+                            transitionSpec = {
+                                (fadeIn(tween(counterMs, easing = WifiMotion.DecelerateEasing)) +
+                                    slideInVertically(tween(counterMs, easing = WifiMotion.DecelerateEasing)) { it / 4 }) togetherWith
+                                    (fadeOut(tween(counterMs, easing = WifiMotion.ExitEasing)) +
+                                        slideOutVertically(tween(counterMs, easing = WifiMotion.ExitEasing)) { -it / 4 }) using
+                                    SizeTransform(clip = false)
+                            },
+                            label = "HeroActiveCounter",
+                        ) { count ->
+                            Text(
+                                text = count.toString(),
+                                style = MaterialTheme.typography.displayLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                         Text(
                             text = "actifs sur $total connus",
                             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),

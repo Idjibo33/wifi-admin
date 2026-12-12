@@ -1,5 +1,11 @@
 package dev.wifiadmin.app.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,10 +65,12 @@ import dev.wifiadmin.app.ui.components.DetailRow
 import dev.wifiadmin.app.ui.components.GlassBackdrop
 import dev.wifiadmin.app.ui.components.GlassSurface
 import dev.wifiadmin.app.ui.components.GlassTier
+import dev.wifiadmin.app.ui.components.rememberFadeMillis
 import dev.wifiadmin.app.ui.components.rememberLocalPhoneName
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
+import dev.wifiadmin.app.ui.theme.WifiMotion
 
 /**
  * The settings screen.
@@ -177,7 +185,14 @@ fun SettingsScreen(
                 ) {
                     Text("Enregistrer")
                 }
-                if (state.savedConfirmation) {
+                val savedFadeMs = rememberFadeMillis(WifiMotion.DurationShort)
+                AnimatedVisibility(
+                    visible = state.savedConfirmation,
+                    enter = fadeIn(tween(savedFadeMs, easing = WifiMotion.DecelerateEasing)) +
+                        expandVertically(tween(savedFadeMs, easing = WifiMotion.DecelerateEasing)),
+                    exit = fadeOut(tween(savedFadeMs, easing = WifiMotion.ExitEasing)) +
+                        shrinkVertically(tween(savedFadeMs, easing = WifiMotion.ExitEasing)),
+                ) {
                     Text(
                         text = "Paramètres enregistrés.",
                         style = MaterialTheme.typography.bodySmall,
