@@ -66,8 +66,7 @@ Fournir une application Android native, sobre, 100 % locale et sécurisée perme
 
 - **Lecture seule sur le routeur** : l'application ne modifie aucune configuration du routeur (pas de blocage MAC, pas de modification SSID/mot de passe Wi-Fi, pas de redémarrage).
 - **Filtrage MAC bloqué par le firmware cible** : sur ZLT W304VA PRO / X17M Airtel Niger (firmware `6.07.0`), le filtrage MAC Wi-Fi (`cmd 278`) retourne `LIMITED_ACCESS` et le filtrage MAC du pare-feu (`cmd 23` / `30`) retourne une réponse creuse sans `datas` (confirmé y compris depuis l'interface web officielle du routeur).
-- **Application strictement locale (pas de test de débit Internet)** : aucun serveur externe n'est contacté par l'application (le module SpeedTest LibreSpeed a été retiré par décision produit).
-- **Plafonnement métrologique sur liens rapides** : les plafonds de sécurité (`20 Mio` DL / `10 Mio` UL) peuvent être atteints avant la fenêtre de stabilisation de `11 s` ; le résultat est alors qualifié de plancher (`VOLUME_CAP`, `capped = true`).
+- **Application strictement locale (pas de test de débit Internet)** : aucun serveur externe n'est contacté par l'application (le module SpeedTest LibreSpeed a été retiré par décision produit et remplacé par Diagnostic Wi-Fi & Santé locale).
 
 ---
 
@@ -249,7 +248,7 @@ graph TD
     subgraph "Gradle Multi-Module"
         RC[":router-core<br/>(Kotlin JVM pur)<br/>Protocole ZLT, parsers, DeviceMerger,<br/>FirewallMacFilterClient, WifiMacFilterClient"]
         CLI[":poc-cli<br/>(Kotlin JVM)<br/>CLI lecture seule + diagnostics anonymisés"]
-        APP[":app<br/>(Android / Compose)<br/>UI, ViewModels, Repositories,<br/>SpeedTest LibreSpeed, Stores"]
+        APP[":app<br/>(Android / Compose)<br/>UI Glassmorphism, ViewModels, Repositories,<br/>Diagnostic Wi-Fi & Santé, Stores"]
     end
 
     CLI --> RC
@@ -260,11 +259,11 @@ graph TD
 
 ```mermaid
 flowchart LR
-    UI["Écrans Compose<br/>Login / Dashboard / Devices / Settings / SpeedTest"]
+    UI["Écrans Compose<br/>Login / Accueil / Appareils / Diagnostic / Réglages"]
     VM["ViewModels<br/>StateFlow Unidirectionnel"]
     COORD["RefreshCoordinator<br/>+ ReadCoordinator"]
-    REPO["RouterRepository<br/>+ SpeedTestRepository"]
-    ADAPT["ZltRouterAdapter<br/>+ LibreSpeedEngine"]
+    REPO["RouterRepository<br/>+ NetworkHealthAnalyzer"]
+    ADAPT["ZltRouterAdapter<br/>+ TcpRouterLatencyProber"]
     STORE["Persistance<br/>DataStore + noBackupFilesDir"]
     SYS["Passerelles Android<br/>AndroidNetworkMonitor<br/>AndroidLocalNetworkPermissionGateway<br/>AndroidWifiNetworkRouteProvider<br/>AndroidWifiLinkInfoProvider"]
 
@@ -284,7 +283,6 @@ flowchart LR
 |---|---|---|---|
 | Nom d'utilisateur administrateur | DataStore Preferences | `wifi_admin_settings` | Exclu (`allowBackup=false`) |
 | Préférences tri / filtre liste appareils | DataStore Preferences | `device_list_preferences` | Exclu |
-| Consentement & historique SpeedTest (max 20, 30 j) | DataStore Preferences | `wifi_admin_speedtest` | Exclu |
 | Dernier snapshot d'appareils | Fichier JSON atomique | `noBackupFilesDir/router-snapshot.json` | Exclu nativement |
 | Noms personnalisés & dernière observation (par routeur) | Fichiers JSON par hash routeur | `noBackupFilesDir/device-metadata/` | Exclu nativement |
 | Mot de passe administrateur / `sessionId` | Mémoire uniquement | Jamais écrit sur disque | N/A |
