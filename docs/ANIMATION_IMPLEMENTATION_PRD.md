@@ -1,6 +1,6 @@
 # PRD — Implémentation des Animations — WiFi Admin
 
-> **Statut** : Spécification prête pour implémentation  
+> **Statut** : Implémentée (Lots 1 à 3 — `ANIM-001` à `ANIM-012` complets)  
 > **Version** : 1.0.0  
 > **Cible technique** : Android natif (`minSdk = 26`, `targetSdk = 37`, Kotlin `2.4.0`, Jetpack Compose BOM `2026.02.01`, Material 3)  
 > **Mode produit** : `Operate` (administration réseau domestique Glassmorphism)  
@@ -44,7 +44,7 @@ Dans un outil d'administration réseau (`Operate`), le mouvement n'est **jamais 
 
 | ID | Élément | Comportement spécifié | API Compose | Priorité |
 |---|---|---|---|---|
-| `ANIM-001` | Transitions entre les 4 onglets (*Accueil*, *Appareils*, *Diagnostic*, *Réglages*) | Fondu croisé sobre (`fadeIn(180 ms)` / `fadeOut(140 ms)`), sans glissement latéral artificiel entre onglets pairs. | `NavHost(enterTransition, exitTransition)` | P1 |
+| `ANIM-001` | Transitions entre les 4 onglets (*Accueil*, *Appareils*, *Diagnostic*, *Réglages*) | Fondu croisé sobre (`fadeIn(180 ms)` / `fadeOut(120 ms)`), sans glissement latéral artificiel entre onglets pairs. | `NavHost(enterTransition, exitTransition)` | P1 |
 | `ANIM-002` | Indicateur pilule active sur `GlassFloatingNavBar` | Expansion horizontale douce de la pilule (`36.dp → 56.dp`, `180 ms`) synchronisée avec `animateColorAsState` sur le fond et l'icône. | `animateDpAsState` + `animateColorAsState` | P1 |
 
 ### 3.2 Connexion (`LoginScreen.kt`)
@@ -58,7 +58,7 @@ Dans un outil d'administration réseau (`Operate`), le mouvement n'est **jamais 
 
 | ID | Élément | Comportement spécifié | API Compose | Priorité |
 |---|---|---|---|---|
-| `ANIM-005` | Compteur Hero d'appareils actifs | Lors d'une mise à jour en direct (changement de valeur uniquement, jamais au premier affichage), transition verticale douce du chiffre (`slideInVertically` léger ±8 dp + `fadeIn`, `200 ms`). | `AnimatedContent(targetState = active)` | P2 |
+| `ANIM-005` | Compteur Hero d'appareils actifs | Lors d'une mise à jour en direct (changement de valeur uniquement, jamais au premier affichage), transition verticale douce du chiffre (`slideInVertically` léger + `fadeIn`, `180 ms`). | `AnimatedContent(targetState = active)` | P2 |
 | `ANIM-006` | `BandDistributionBar` (2,4 GHz / 5 GHz) | Animation fluide de la proportion des segments 2,4 GHz et 5 GHz quand la répartition évolue. | `animateFloatAsState` (`240 ms`) | P1 |
 
 ### 3.4 Appareils (`DevicesScreen.kt`)

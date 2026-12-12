@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import dev.wifiadmin.app.data.VPN_MAY_AFFECT_MESSAGE
+import dev.wifiadmin.app.ui.theme.GlassColors
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiDims
 import dev.wifiadmin.app.ui.theme.WifiMotion
@@ -85,24 +86,24 @@ fun GlassBackdrop(
 }
 
 @Composable
-private fun AtmosphericBackdropLayer(glass: dev.wifiadmin.app.ui.theme.GlassColors) {
+private fun AtmosphericBackdropLayer(glass: GlassColors) {
     val transitionMs = rememberFadeMillis(WifiMotion.DurationMedium)
-    val backdropTop by animateColorAsState(
+    val backdropTop = animateColorAsState(
         targetValue = glass.backdropTop,
         animationSpec = tween(transitionMs, easing = WifiMotion.StandardEasing),
         label = "BackdropTop",
     )
-    val backdropBottom by animateColorAsState(
+    val backdropBottom = animateColorAsState(
         targetValue = glass.backdropBottom,
         animationSpec = tween(transitionMs, easing = WifiMotion.StandardEasing),
         label = "BackdropBottom",
     )
-    val orbPrimary by animateColorAsState(
+    val orbPrimary = animateColorAsState(
         targetValue = glass.orbPrimary,
         animationSpec = tween(transitionMs, easing = WifiMotion.StandardEasing),
         label = "OrbPrimary",
     )
-    val orbSecondary by animateColorAsState(
+    val orbSecondary = animateColorAsState(
         targetValue = glass.orbSecondary,
         animationSpec = tween(transitionMs, easing = WifiMotion.StandardEasing),
         label = "OrbSecondary",
@@ -112,13 +113,18 @@ private fun AtmosphericBackdropLayer(glass: dev.wifiadmin.app.ui.theme.GlassColo
         modifier = Modifier
             .fillMaxSize()
             .drawWithCache {
+                val topColor = backdropTop.value
+                val bottomColor = backdropBottom.value
+                val primaryOrb = orbPrimary.value
+                val secondaryOrb = orbSecondary.value
+
                 val verticalBg = Brush.verticalGradient(
-                    colors = listOf(backdropTop, backdropBottom)
+                    colors = listOf(topColor, bottomColor)
                 )
                 val topRightCenter = Offset(x = size.width * 0.85f, y = size.height * 0.14f)
                 val topRightRadius = size.minDimension * 0.78f
                 val topRightBrush = Brush.radialGradient(
-                    colors = listOf(orbPrimary, Color.Transparent),
+                    colors = listOf(primaryOrb, Color.Transparent),
                     center = topRightCenter,
                     radius = topRightRadius,
                 )
@@ -126,7 +132,7 @@ private fun AtmosphericBackdropLayer(glass: dev.wifiadmin.app.ui.theme.GlassColo
                 val midLeftCenter = Offset(x = size.width * 0.12f, y = size.height * 0.46f)
                 val midLeftRadius = size.minDimension * 0.68f
                 val midLeftBrush = Brush.radialGradient(
-                    colors = listOf(orbSecondary, Color.Transparent),
+                    colors = listOf(secondaryOrb, Color.Transparent),
                     center = midLeftCenter,
                     radius = midLeftRadius,
                 )
@@ -135,7 +141,7 @@ private fun AtmosphericBackdropLayer(glass: dev.wifiadmin.app.ui.theme.GlassColo
                 val bottomRightRadius = size.minDimension * 0.74f
                 val bottomRightBrush = Brush.radialGradient(
                     colors = listOf(
-                        orbPrimary.copy(alpha = orbPrimary.alpha * 0.7f),
+                        primaryOrb.copy(alpha = primaryOrb.alpha * 0.7f),
                         Color.Transparent,
                     ),
                     center = bottomRightCenter,
@@ -299,6 +305,10 @@ fun BandDistributionBar(
                         .fillMaxSize()
                         .background(glass.band5, RoundedCornerShape(50))
                 )
+            }
+            val remaining = (1f - animated24 - animated5)
+            if (remaining > 0.01f) {
+                Box(modifier = Modifier.weight(remaining))
             }
         }
         Row(

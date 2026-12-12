@@ -257,7 +257,9 @@ internal fun DashboardContent(
                                     slideInVertically(tween(counterMs, easing = WifiMotion.DecelerateEasing)) { it / 4 }) togetherWith
                                     (fadeOut(tween(counterMs, easing = WifiMotion.ExitEasing)) +
                                         slideOutVertically(tween(counterMs, easing = WifiMotion.ExitEasing)) { -it / 4 }) using
-                                    SizeTransform(clip = false)
+                                    SizeTransform(clip = false) { _, _ ->
+                                        tween(counterMs, easing = WifiMotion.StandardEasing)
+                                    }
                             },
                             label = "HeroActiveCounter",
                         ) { count ->

@@ -102,6 +102,8 @@ import dev.wifiadmin.app.ui.components.deviceEmptyMessage
 import dev.wifiadmin.app.ui.components.formatLastSeen
 import dev.wifiadmin.app.ui.components.formatSnapshotDate
 import dev.wifiadmin.app.ui.components.label
+import dev.wifiadmin.app.ui.components.rememberAnimationEnabled
+import dev.wifiadmin.app.ui.components.rememberFadeMillis
 import dev.wifiadmin.app.ui.components.signalQualityLabel
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
@@ -411,7 +413,7 @@ fun DeviceList(
             }
 
             else -> {
-                val animEnabled = dev.wifiadmin.app.ui.components.rememberAnimationEnabled()
+                val animEnabled = rememberAnimationEnabled()
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(
@@ -902,7 +904,7 @@ internal fun DeviceDetailSheet(
                     .fillMaxWidth()
                     .padding(horizontal = WifiDims.Space4, vertical = WifiDims.Space2),
             ) {
-                val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(WifiMotion.DurationShort)
+                val fadeMs = rememberFadeMillis(WifiMotion.DurationShort)
                 val chevronRotation by animateFloatAsState(
                     targetValue = if (detailsExpanded) 180f else 0f,
                     animationSpec = tween(fadeMs, easing = WifiMotion.StandardEasing),

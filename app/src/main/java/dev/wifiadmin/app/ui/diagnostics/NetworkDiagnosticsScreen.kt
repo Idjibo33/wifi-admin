@@ -303,21 +303,16 @@ internal fun NetworkDiagnosticsContent(
 
                     val result = state.latencyResult
                     val latencyFadeMs = rememberFadeMillis(WifiMotion.DurationShort)
-                    val latencyPhase = when {
-                        state.isProbingLatency -> "probing"
-                        result != null -> "result"
-                        else -> "idle"
-                    }
                     AnimatedContent(
-                        targetState = latencyPhase,
+                        targetState = result,
                         transitionSpec = {
                             fadeIn(tween(latencyFadeMs, easing = WifiMotion.DecelerateEasing)) togetherWith
                                 fadeOut(tween(latencyFadeMs, easing = WifiMotion.ExitEasing))
                         },
-                        label = "LatencyPhaseTransition",
-                    ) { phase ->
+                        label = "LatencyResultTransition",
+                    ) { currentResult ->
                         Column(verticalArrangement = Arrangement.spacedBy(WifiDims.Space2)) {
-                            if (phase == "result" && result != null) {
+                            if (currentResult != null) {
                                 HorizontalDivider(color = glass.divider)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -325,17 +320,17 @@ internal fun NetworkDiagnosticsContent(
                                 ) {
                                     LatencyMetricTile(
                                         label = "Médiane",
-                                        value = result.medianMillis?.let { "$it ms" } ?: "—",
+                                        value = currentResult.medianMillis?.let { "$it ms" } ?: "—",
                                         modifier = Modifier.weight(1f),
                                     )
                                     LatencyMetricTile(
                                         label = "Gigue",
-                                        value = NetworkDiagnosticsPresentation.formatJitter(result.jitterMillis),
+                                        value = NetworkDiagnosticsPresentation.formatJitter(currentResult.jitterMillis),
                                         modifier = Modifier.weight(1f),
                                     )
                                     LatencyMetricTile(
                                         label = "Sondes",
-                                        value = "${result.successfulProbes}/${result.totalProbes}",
+                                        value = "${currentResult.successfulProbes}/${currentResult.totalProbes}",
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -345,13 +340,13 @@ internal fun NetworkDiagnosticsContent(
                                 )
                                 DetailRow(
                                     label = "Min / Max",
-                                    value = if (result.minMillis != null && result.maxMillis != null) {
-                                        "${result.minMillis} ms / ${result.maxMillis} ms"
+                                    value = if (currentResult.minMillis != null && currentResult.maxMillis != null) {
+                                        "${currentResult.minMillis} ms / ${currentResult.maxMillis} ms"
                                     } else {
                                         "—"
                                     },
                                 )
-                            } else if (phase == "idle" && state.latencyError == null) {
+                            } else if (!state.isProbingLatency && state.latencyError == null) {
                                 Text(
                                     text = "Aucune mesure effectuée pendant cette session.",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -381,46 +376,55 @@ internal fun NetworkDiagnosticsContent(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (state.isProbingLatency) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(Modifier.width(WifiDims.Space1))
-                            Text(
-                                text = "Mesure en cours…",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                            OutlinedButton(
-                                onClick = onCancelLatency,
-                                shape = RoundedCornerShape(WifiDims.RadiusMd),
-                                modifier = Modifier
-                                    .heightIn(min = WifiDims.TouchMin)
-                                    .testTag("diagnostics_cancel_latency"),
-                            ) {
-                                Text("Annuler")
-                            }
-                        } else {
-                            Button(
-                                onClick = onMeasureLatency,
-                                enabled = state.isNetworkOk && !permissionBlocked && !state.routerHost.isNullOrBlank(),
-                                shape = RoundedCornerShape(WifiDims.RadiusMd),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = WifiDims.TouchMin)
-                                    .testTag("diagnostics_measure_latency"),
-                            ) {
-                                Icon(Icons.Default.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(WifiDims.Space2))
-                                Text(if (result == null) "Mesurer la latence" else "Relancer la mesure")
+                    AnimatedContent(
+                        targetState = state.isProbingLatency,
+                        transitionSpec = {
+                            fadeIn(tween(latencyFadeMs, easing = WifiMotion.DecelerateEasing)) togetherWith
+                                fadeOut(tween(latencyFadeMs, easing = WifiMotion.ExitEasing))
+                        },
+                        label = "LatencyActionTransition",
+                    ) { probing ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (probing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(Modifier.width(WifiDims.Space1))
+                                Text(
+                                    text = "Mesure en cours…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .semantics { liveRegion = LiveRegionMode.Polite },
+                                )
+                                OutlinedButton(
+                                    onClick = onCancelLatency,
+                                    shape = RoundedCornerShape(WifiDims.RadiusMd),
+                                    modifier = Modifier
+                                        .heightIn(min = WifiDims.TouchMin)
+                                        .testTag("diagnostics_cancel_latency"),
+                                ) {
+                                    Text("Annuler")
+                                }
+                            } else {
+                                Button(
+                                    onClick = onMeasureLatency,
+                                    enabled = state.isNetworkOk && !permissionBlocked && !state.routerHost.isNullOrBlank(),
+                                    shape = RoundedCornerShape(WifiDims.RadiusMd),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = WifiDims.TouchMin)
+                                        .testTag("diagnostics_measure_latency"),
+                                ) {
+                                    Icon(Icons.Default.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(WifiDims.Space2))
+                                    Text(if (result == null) "Mesurer la latence" else "Relancer la mesure")
+                                }
                             }
                         }
                     }

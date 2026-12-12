@@ -174,7 +174,7 @@ fun GlassNavigationRail(
 ) {
     val glass = WifiAdminGlass.colors
     val shape = RoundedCornerShape(WifiDims.RadiusHero)
-    val fadeMs = rememberFadeMillis(180)
+    val fadeMs = rememberFadeMillis(WifiMotion.DurationShort)
     val borderStroke = remember(glass) {
         BorderStroke(
             WifiDims.BorderHairline,
@@ -200,12 +200,12 @@ fun GlassNavigationRail(
             val isSelected = currentRoute == dest.route
             val pillColor by animateColorAsState(
                 targetValue = if (isSelected) glass.navActivePill else Color.Transparent,
-                animationSpec = tween(fadeMs),
+                animationSpec = tween(fadeMs, easing = WifiMotion.StandardEasing),
                 label = "RailPillColor",
             )
             val contentColor by animateColorAsState(
                 targetValue = if (isSelected) glass.navActiveContent else glass.navInactiveContent,
-                animationSpec = tween(fadeMs),
+                animationSpec = tween(fadeMs, easing = WifiMotion.StandardEasing),
                 label = "RailContentColor",
             )
             Column(

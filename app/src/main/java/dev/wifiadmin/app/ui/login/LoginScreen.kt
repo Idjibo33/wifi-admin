@@ -74,6 +74,7 @@ import dev.wifiadmin.app.ui.components.GlassBackdrop
 import dev.wifiadmin.app.ui.components.GlassSurface
 import dev.wifiadmin.app.ui.components.GlassTier
 import dev.wifiadmin.app.ui.components.LOCAL_NETWORK_PERMISSION_MESSAGE
+import dev.wifiadmin.app.ui.components.rememberFadeMillis
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
@@ -269,7 +270,7 @@ fun LoginScreen(
                             .testTag("login_password_field"),
                     )
 
-                    val btnFadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(WifiMotion.DurationShort)
+                    val btnFadeMs = rememberFadeMillis(WifiMotion.DurationShort)
                     Button(
                         onClick = { viewModel.connect(state.host, state.username, password) },
                         enabled = canSubmit,
@@ -313,19 +314,33 @@ fun LoginScreen(
             )
 
             // Bandeau permission avant toute erreur (cas initial Required).
-            if (localNetworkPermissionState?.blocksLocalNetwork == true &&
-                result == LoginResult.None
+            val bannerFadeMs = rememberFadeMillis(WifiMotion.DurationShort)
+            AnimatedVisibility(
+                visible = localNetworkPermissionState?.blocksLocalNetwork == true &&
+                    result == LoginResult.None,
+                enter = fadeIn(tween(bannerFadeMs, easing = WifiMotion.DecelerateEasing)) +
+                    expandVertically(tween(bannerFadeMs, easing = WifiMotion.DecelerateEasing)),
+                exit = fadeOut(tween(bannerFadeMs, easing = WifiMotion.ExitEasing)) +
+                    shrinkVertically(tween(bannerFadeMs, easing = WifiMotion.ExitEasing)),
             ) {
-                PermissionBanner(
-                    state = localNetworkPermissionState,
-                    onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
-                    onOpenAppSettings = onOpenAppSettings,
-                )
+                localNetworkPermissionState?.let { permState ->
+                    PermissionBanner(
+                        state = permState,
+                        onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
+                        onOpenAppSettings = onOpenAppSettings,
+                    )
+                }
             }
 
             // Indication prudente VPN : uniquement quand un échec timeout ou
             // routeur inaccessible coexiste avec un VPN présent.
-            if (shouldShowLoginVpnHint(result, isVpnPresent())) {
+            AnimatedVisibility(
+                visible = shouldShowLoginVpnHint(result, isVpnPresent()),
+                enter = fadeIn(tween(bannerFadeMs, easing = WifiMotion.DecelerateEasing)) +
+                    expandVertically(tween(bannerFadeMs, easing = WifiMotion.DecelerateEasing)),
+                exit = fadeOut(tween(bannerFadeMs, easing = WifiMotion.ExitEasing)) +
+                    shrinkVertically(tween(bannerFadeMs, easing = WifiMotion.ExitEasing)),
+            ) {
                 GlassSurface(
                     tier = GlassTier.Warning,
                     shape = RoundedCornerShape(WifiDims.RadiusCard),
@@ -436,7 +451,7 @@ private fun LoginResultMessage(
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
     onOpenAppSettings: (() -> Unit)? = null,
 ) {
-    val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(WifiMotion.DurationShort)
+    val fadeMs = rememberFadeMillis(WifiMotion.DurationShort)
     AnimatedVisibility(
         visible = result != LoginResult.None && result != LoginResult.Success,
         enter = fadeIn(tween(fadeMs, easing = WifiMotion.DecelerateEasing)) +

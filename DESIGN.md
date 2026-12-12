@@ -15,7 +15,7 @@ Le Glassmorphism dans WiFi Admin est **hiérarchique et fonctionnel**, jamais d�
   2. `Elevated` : carte Hero, formulaire Login, barre de navigation flottante en pilule, bottom sheets et dialogues.
   3. `Tinted` : surface mise en avant avec légère teinte primaire (Hero Accueil, état sélectionné).
 - **Règle d'élévation unique** : les cartes vitrées utilisent une **bordure lumineuse 1 dp en dégradé vertical** (plus claire en haut, subtile en bas) plutôt qu'une ombre portée lourde ; seule la barre de navigation flottante (`GlassFloatingNavBar`) combine bordure cristalline et ombre douce pour marquer sa flottaison au-dessus du scroll.
-- **Compatibilité API 26–37** : sur API 31+, les halos d'arrière-plan bénéficient d'un flou GPU natif (`Modifier.blur`) ; sur API 26–30, des `Brush.radialGradient` larges reproduisent la même douceur à coût nul. Jamais de `RenderEffect` sur le texte ou les cartes de liste (60/120 fps garantis).
+- **Compatibilité API 26–37** : les halos d'arrière-plan sont dessinés via `Brush.radialGradient` mis en cache dans `drawWithCache` sur toutes les APIs (zéro `Modifier.blur` plein écran coûteux, 60/120 fps garantis).
 - **Garde-fou statique** : ne jamais utiliser `surfaceVariant.copy(alpha = ...)` dans `app/src/main/`. Toutes les translucidités passent par les tokens `LocalGlassColors`.
 
 ---
@@ -46,8 +46,8 @@ Le Glassmorphism dans WiFi Admin est **hiérarchique et fonctionnel**, jamais d�
 #### Thème Clair (Light — premier ordre, inspiré bleu-glacier / nacre givré)
 | Rôle | Valeur | Usage |
 |---|---|---|
-| `backdropTop` / `backdropBottom` | `#E8F1FB` → `#F6F9FE` | Fond atmosphérique plein écran |
-| `orbPrimary` / `orbSecondary` | `#38BDF8` (18%) / `#6366F1` (10%) | Halos ambiants d'arrière-plan |
+| `backdropTop` / `backdropBottom` | `#BBD9F8` → `#D6E6FA` | Fond atmosphérique bleu-glacier plein écran |
+| `orbPrimary` / `orbSecondary` | `#38BDF8` (48%) / `#818CF8` (36%) | Halos ambiants d'arrière-plan |
 | `primary` / `onPrimary` | `#00629B` / `#FFFFFF` | Identité WiFi Admin, actions principales |
 | `primaryContainer` / `onPrimaryContainer` | `#D1E9FF` / `#002845` | Surface teintée active, chips actifs |
 | `surface` / `onSurface` | `#F4F8FD` / `#0F1B2B` | Surface racine et texte principal (contraste > 14:1) |
@@ -56,11 +56,11 @@ Le Glassmorphism dans WiFi Admin est **hiérarchique et fonctionnel**, jamais d�
 | `surfaceContainer` | `#E8F1FA` | Cartes standards |
 | `surfaceContainerHigh` | `#DCE8F5` | Cartes élevées / dialogues / sheets |
 | `surfaceContainerHighest` | `#CFE0F0` | Contrôles actifs |
-| `onSurfaceVariant` | `#44566C` | Texte secondaire (contraste ≥ 6.5:1) |
-| `glassStandardFill` | `#FFFFFF` à `78%` | Fond de carte verre standard |
-| `glassElevatedFill` | `#FFFFFF` à `90%` | Fond de carte élevée / nav pill |
-| `glassTintedFill` | `#D9EEFF` → `#EEF6FF` à `88%` | Fond Hero teinté |
-| `glassBorderTop` / `glassBorderBottom` | `#FFFFFF` (95%) → `#00629B` (18%) | Bordure cristalline 1 dp |
+| `onSurfaceVariant` | `#44566C` | Texte secondaire (contraste ≥ 5.1:1 sur verre) |
+| `glassStandardFill` | `#FFFFFF` à `50%` (`0x80FFFFFF`) | Fond de carte verre standard |
+| `glassElevatedFill` | `#FFFFFF` à `62%` (`0x9EFFFFFF`) | Fond de carte élevée |
+| `glassTintedFill` | `#C2E3FF` → `#E2F0FF` (`70%–62%`) | Fond Hero teinté |
+| `glassBorderTop` / `glassBorderBottom` | `#FFFFFF` (100%) → `#00629B` (30%) | Bordure cristalline 1 dp |
 
 #### Couleurs sémantiques (Badges de présence & Santé, WCAG AA ≥ 4,5:1 avec texte blanc)
 | Statut | Couleur badge | Contraste sur blanc |
@@ -99,10 +99,11 @@ Le Glassmorphism dans WiFi Admin est **hiérarchique et fonctionnel**, jamais d�
 | `ModalBottomSheet` | `DevicesScreen.kt` | Fond opaque `surfaceContainerHigh` + scrim Material 3 standard pour préserver le focus sans distraction visuelle. |
 | `GlassFloatingNavBar` | `GlassNavigation.kt` | Barre de navigation flottante en pilule translucide (4 onglets, gestion `navigationBarsPadding()`, cibles ≥ 48 dp). |
 | `GlassNavigationRail` | `GlassNavigation.kt` | Rail de navigation latéral vitré pour écrans larges (`>= 600.dp`). |
-| `AppTopBar` | `CommonComponents.kt` | En-tête unifié pour tous les écrans (titre, sous-titre horodaté, bouton refresh animé ou retour, zéro fond opaque brutal). |
+| `AppTopBar` | `CommonComponents.kt` | En-tête unifié pour tous les écrans (fond assorti `backdropTop` + séparateur fin, titre, sous-titre horodaté, bouton refresh ou retour). |
 | `StatCard` | `CommonComponents.kt` | Tuile métrique vitrée cliquable (chiffres tabulaires `tnum`, `stateDescription` TalkBack). |
 | `CachedDataBanner` | `CommonComponents.kt` | Bandeau vitré unifié de fraîcheur et permission `ACCESS_LOCAL_NETWORK` (`LiveRegionMode.Polite`). |
-| `VpnNoticeCard` | `CommonComponents.kt` | Bandeau VPN réutilisable et réellement dépliable (corrige le bouton inerte sur Dashboard/Devices). |
+| `VpnNoticeCard` | `GlassComponents.kt` | Bandeau VPN réutilisable et réellement dépliable. |
+| `WifiMotion` | `MotionTokens.kt` | Tokens de mouvement (`120 / 180 / 240 ms` + easings M3), rabattus à `0 ms` sous mouvement réduit. |
 | `BandDistributionBar` | `GlassComponents.kt` | Barre horizontale vitrée illustrant la répartition 2,4 GHz / 5 GHz. |
 | `SignalGauge` | `GlassComponents.kt` | Jauge semi-circulaire ou barre graduée animée pour le RSSI Wi-Fi (`-30` à `-90 dBm`). |
 | `SignalBars` | `CommonComponents.kt` | 4 barres de signal compactes sur les cartes appareils. |
