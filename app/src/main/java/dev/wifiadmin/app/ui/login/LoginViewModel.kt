@@ -6,6 +6,7 @@ import dev.wifiadmin.app.data.ConnectionState
 import dev.wifiadmin.app.data.RouterAddressResolver
 import dev.wifiadmin.app.data.RouterRepository
 import dev.wifiadmin.app.data.RouterUnavailableException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,8 +73,11 @@ data class LoginUiState(
  */
 class LoginViewModel(
     private val repository: RouterRepository,
-    private val addressResolver: RouterAddressResolver? = null
+    private val addressResolver: RouterAddressResolver? = null,
+    private val savedUsername: Flow<String>? = null,
 ) : ViewModel() {
+
+    private var usernameEditedByUser = false
 
     private val _state = MutableStateFlow(LoginUiState())
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
@@ -82,9 +86,22 @@ class LoginViewModel(
     val result: StateFlow<LoginResult> = _result.asStateFlow()
 
     init {
+        observeSavedUsername()
         observeRouterAddress()
         reportExpiryIfAny()
         observeSessionExpiry()
+    }
+
+    private fun observeSavedUsername() {
+        val source = savedUsername ?: return
+        viewModelScope.launch {
+            source.collect { stored ->
+                val trimmed = stored.trim()
+                if (!usernameEditedByUser && trimmed.isNotEmpty()) {
+                    _state.value = _state.value.copy(username = trimmed)
+                }
+            }
+        }
     }
 
     /**
@@ -141,6 +158,7 @@ class LoginViewModel(
     }
 
     fun onUsernameChanged(username: String) {
+        usernameEditedByUser = true
         _state.value = _state.value.copy(username = username)
     }
 

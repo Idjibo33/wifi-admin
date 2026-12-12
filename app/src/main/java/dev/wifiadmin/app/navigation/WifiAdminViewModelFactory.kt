@@ -25,8 +25,9 @@ class WifiAdminViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T = when {
         modelClass.isAssignableFrom(LoginViewModel::class.java) ->
             LoginViewModel(
-                container.routerRepository,
-                container.routerAddressResolver
+                repository = container.routerRepository,
+                addressResolver = container.routerAddressResolver,
+                savedUsername = container.settingsStore.username,
             ) as T
 
         modelClass.isAssignableFrom(DashboardViewModel::class.java) ->
