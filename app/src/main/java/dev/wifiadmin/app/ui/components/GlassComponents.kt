@@ -130,8 +130,8 @@ private fun AtmosphericBackdropLayer(glass: dev.wifiadmin.app.ui.theme.GlassColo
 }
 
 /**
- * Core Glassmorphism container with cached translucent gradient fill and a 1 dp
- * diagonal specular border.
+ * Core Glassmorphism container with a flat translucent fill (or gradient on
+ * [GlassTier.Tinted]) and a cached 1 dp vertical luminous border.
  */
 @Composable
 fun GlassSurface(
@@ -144,35 +144,23 @@ fun GlassSurface(
     val glass = WifiAdminGlass.colors
     val borderStroke = remember(glass, tier) {
         val brush = when (tier) {
-            GlassTier.Tinted -> Brush.linearGradient(listOf(glass.tintedBorderTop, glass.tintedBorderBottom))
-            GlassTier.Warning -> Brush.linearGradient(listOf(glass.warningBorder, glass.borderBottom))
-            GlassTier.Error -> Brush.linearGradient(listOf(glass.errorBorder, glass.borderBottom))
-            GlassTier.Standard, GlassTier.Elevated -> Brush.linearGradient(listOf(glass.borderTop, glass.borderBottom))
+            GlassTier.Tinted -> Brush.verticalGradient(listOf(glass.tintedBorderTop, glass.tintedBorderBottom))
+            GlassTier.Warning -> Brush.verticalGradient(listOf(glass.warningBorder, glass.borderBottom))
+            GlassTier.Error -> Brush.verticalGradient(listOf(glass.errorBorder, glass.borderBottom))
+            GlassTier.Standard, GlassTier.Elevated -> Brush.verticalGradient(listOf(glass.borderTop, glass.borderBottom))
         }
         BorderStroke(WifiDims.BorderHairline, brush)
     }
-    val fillBrush = remember(glass, tier) {
-        when (tier) {
-            GlassTier.Standard -> Brush.linearGradient(
-                listOf(
-                    glass.standardFill,
-                    glass.standardFill.copy(alpha = (glass.standardFill.alpha * 0.84f).coerceAtLeast(0.50f)),
-                )
-            )
-            GlassTier.Elevated -> Brush.linearGradient(
-                listOf(
-                    glass.elevatedFill,
-                    glass.elevatedFill.copy(alpha = (glass.elevatedFill.alpha * 0.88f).coerceAtLeast(0.60f)),
-                )
-            )
-            GlassTier.Tinted -> Brush.linearGradient(listOf(glass.tintedTop, glass.tintedBottom))
-            GlassTier.Warning -> Brush.verticalGradient(listOf(glass.warningFill, glass.warningFill))
-            GlassTier.Error -> Brush.verticalGradient(listOf(glass.errorFill, glass.errorFill))
-        }
+    val tintedBrush = remember(glass) {
+        Brush.linearGradient(listOf(glass.tintedTop, glass.tintedBottom))
     }
-    val sheenBrush = remember(glass) {
-        val specularSheen = if (glass.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.30f)
-        Brush.verticalGradient(listOf(specularSheen, Color.Transparent))
+
+    val backgroundModifier = when (tier) {
+        GlassTier.Standard -> Modifier.background(glass.standardFill, shape)
+        GlassTier.Elevated -> Modifier.background(glass.elevatedFill, shape)
+        GlassTier.Tinted -> Modifier.background(tintedBrush, shape)
+        GlassTier.Warning -> Modifier.background(glass.warningFill, shape)
+        GlassTier.Error -> Modifier.background(glass.errorFill, shape)
     }
 
     val interactiveModifier = if (onClick != null) {
@@ -184,8 +172,7 @@ fun GlassSurface(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(fillBrush, shape)
-            .background(sheenBrush, shape)
+            .then(backgroundModifier)
             .border(borderStroke, shape)
             .then(interactiveModifier),
         content = content,

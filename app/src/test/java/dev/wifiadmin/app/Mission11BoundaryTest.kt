@@ -68,7 +68,7 @@ class Mission11BoundaryTest {
 
         assertTrue(
             "the last refresh wording must include the day, not only the hour",
-            source.contains("dd/MM/yyyy")
+            source.contains("d MMM yyyy") || source.contains("dd/MM/yyyy")
         )
     }
 

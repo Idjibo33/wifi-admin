@@ -6,7 +6,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
@@ -67,6 +67,12 @@ fun GlassFloatingNavBar(
     val glass = WifiAdminGlass.colors
     val shape = RoundedCornerShape(WifiDims.RadiusNavPill)
     val fadeMs = rememberFadeMillis(180)
+    val borderStroke = remember(glass) {
+        BorderStroke(
+            WifiDims.BorderHairline,
+            Brush.verticalGradient(listOf(glass.navBarBorderTop, glass.navBarBorderBottom))
+        )
+    }
 
     Box(
         modifier = modifier
@@ -78,13 +84,7 @@ fun GlassFloatingNavBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(
-                    BorderStroke(
-                        WifiDims.BorderHairline,
-                        Brush.verticalGradient(listOf(glass.navBarBorderTop, glass.navBarBorderBottom))
-                    ),
-                    shape
-                ),
+                .border(borderStroke, shape),
             shape = shape,
             color = glass.navBarFill,
             shadowElevation = if (glass.isDark) 8.dp else 10.dp,
@@ -92,8 +92,8 @@ fun GlassFloatingNavBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = WifiDims.Space2, vertical = WifiDims.Space2),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                    .padding(horizontal = WifiDims.Space2, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(WifiDims.Space1),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 destinations.forEach { dest ->
@@ -112,28 +112,37 @@ fun GlassFloatingNavBar(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = WifiDims.TouchMin)
+                            .heightIn(min = 54.dp)
                             .clip(RoundedCornerShape(WifiDims.RadiusHero))
-                            .background(pillColor)
                             .semantics { selected = isSelected }
                             .clickable(
                                 role = Role.Tab,
                                 onClick = { onSelect(dest) },
                             )
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(
-                            imageVector = if (isSelected) dest.selectedIcon else dest.icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                            tint = contentColor,
-                        )
-                        Spacer(Modifier.height(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(width = 56.dp, height = 30.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(pillColor),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) dest.selectedIcon else dest.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                                tint = contentColor,
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
                         Text(
                             text = dest.label,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
                             color = contentColor,
                             maxLines = 1,
                             softWrap = false,
@@ -159,6 +168,12 @@ fun GlassNavigationRail(
     val glass = WifiAdminGlass.colors
     val shape = RoundedCornerShape(WifiDims.RadiusHero)
     val fadeMs = rememberFadeMillis(180)
+    val borderStroke = remember(glass) {
+        BorderStroke(
+            WifiDims.BorderHairline,
+            Brush.verticalGradient(listOf(glass.navBarBorderTop, glass.navBarBorderBottom))
+        )
+    }
 
     Column(
         modifier = modifier
@@ -169,13 +184,7 @@ fun GlassNavigationRail(
             .width(84.dp)
             .clip(shape)
             .background(glass.navBarFill, shape)
-            .border(
-                BorderStroke(
-                    WifiDims.BorderHairline,
-                    Brush.verticalGradient(listOf(glass.navBarBorderTop, glass.navBarBorderBottom))
-                ),
-                shape
-            )
+            .border(borderStroke, shape)
             .padding(vertical = WifiDims.Space4, horizontal = WifiDims.Space2),
         verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -216,7 +225,9 @@ fun GlassNavigationRail(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = dest.label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
                     color = contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

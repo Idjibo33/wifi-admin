@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -182,7 +181,6 @@ fun WifiAdminNavHost(
                         DashboardScreen(
                             viewModel = viewModel,
                             onSeeActives = { navigateToTab(Route.Devices.path) },
-                            onOpenDiagnostics = { navigateToTab(Route.Diagnostics.path) },
                             localNetworkPermissionState = localNetworkPermissionState,
                             onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
                             onOpenAppSettings = onOpenAppSettings,
@@ -194,7 +192,6 @@ fun WifiAdminNavHost(
                         NetworkDiagnosticsScreen(
                             viewModel = viewModel,
                             onBack = null,
-                            onOpenDevices = { navigateToTab(Route.Devices.path) },
                             localNetworkPermissionState = localNetworkPermissionState,
                             onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
                             onOpenAppSettings = onOpenAppSettings,

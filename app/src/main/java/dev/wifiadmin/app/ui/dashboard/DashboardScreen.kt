@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lan
-import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -27,9 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -48,7 +44,6 @@ import dev.wifiadmin.app.ui.components.GlassBackdrop
 import dev.wifiadmin.app.ui.components.GlassPill
 import dev.wifiadmin.app.ui.components.GlassSurface
 import dev.wifiadmin.app.ui.components.GlassTier
-import dev.wifiadmin.app.ui.components.InfoNoticeCard
 import dev.wifiadmin.app.ui.components.LoadingState
 import dev.wifiadmin.app.ui.components.ScreenContent
 import dev.wifiadmin.app.ui.components.StaleDataReason
@@ -76,7 +71,6 @@ import dev.wifiadmin.router.WifiBand
 fun DashboardScreen(
     viewModel: DashboardViewModel,
     onSeeActives: (() -> Unit)? = null,
-    onOpenDiagnostics: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     localNetworkPermissionState: LocalNetworkPermissionState? = null,
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
@@ -112,7 +106,6 @@ fun DashboardScreen(
             DashboardContent(
                 state = state,
                 onSeeActives = onSeeActives,
-                onOpenDiagnostics = onOpenDiagnostics,
                 localNetworkPermissionState = localNetworkPermissionState,
                 onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
                 onOpenAppSettings = onOpenAppSettings,
@@ -128,12 +121,11 @@ private fun dashboardSubtitle(state: DashboardUiState): String? {
     return "Lecture $date · $mode"
 }
 
-/** The body of the dashboard: the counters and the explanations. */
+/** The body of the dashboard: the counters and the band distribution. */
 @Composable
 internal fun DashboardContent(
     state: DashboardUiState,
     onSeeActives: (() -> Unit)? = null,
-    onOpenDiagnostics: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     localNetworkPermissionState: LocalNetworkPermissionState? = null,
     onRequestLocalNetworkPermission: (() -> Unit)? = null,

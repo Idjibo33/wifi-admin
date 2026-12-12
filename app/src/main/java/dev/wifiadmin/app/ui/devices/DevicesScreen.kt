@@ -7,13 +7,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -168,6 +171,8 @@ fun DevicesScreen(
         ModalBottomSheet(
             onDismissRequest = { selectedRow = null },
             sheetState = sheetState,
+            modifier = Modifier.statusBarsPadding(),
+            contentWindowInsets = { WindowInsets(0) },
             shape = RoundedCornerShape(topStart = WifiDims.RadiusHero, topEnd = WifiDims.RadiusHero),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
@@ -689,7 +694,6 @@ fun RenameDeviceDialog(
 private const val MAX_ALIAS_LENGTH = 64
 
 /** Device detail bottom sheet. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeviceDetailSheet(
     row: DeviceRow,
@@ -700,88 +704,94 @@ internal fun DeviceDetailSheet(
     modifier: Modifier = Modifier,
 ) {
     val device = row.device
+    val glass = WifiAdminGlass.colors
     var detailsExpanded by rememberSaveable { mutableStateOf(true) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(start = WifiDims.Space6, end = WifiDims.Space6, bottom = WifiDims.Space8),
-        verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
+            .navigationBarsPadding()
+            .padding(start = WifiDims.Space5, end = WifiDims.Space5, bottom = WifiDims.Space6),
+        verticalArrangement = Arrangement.spacedBy(WifiDims.Space3),
     ) {
-        // Identity card in tinted glass
-        GlassSurface(
-            tier = GlassTier.Tinted,
-            shape = RoundedCornerShape(WifiDims.RadiusCard),
+        // 1. Clean identity header (icon + title + presence badge, router name only when aliased)
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            DeviceIconBadge(
+                icon = deviceCategoryIcon(
+                    displayName = row.displayName,
+                    originalName = row.originalName,
+                    isCabled = device.presence == DevicePresence.CABLED,
+                ),
+                highlighted = device.presence == DevicePresence.ACTIVE || device.presence == DevicePresence.CABLED,
+            )
+            Spacer(Modifier.width(WifiDims.Space3))
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(WifiDims.Space4),
-                verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DeviceIconBadge(
-                        icon = deviceCategoryIcon(
-                            displayName = row.displayName,
-                            originalName = row.originalName,
-                            isCabled = device.presence == DevicePresence.CABLED,
-                        ),
-                        highlighted = device.presence == DevicePresence.ACTIVE || device.presence == DevicePresence.CABLED,
-                    )
-                    Spacer(Modifier.width(WifiDims.Space3))
-                    Text(
-                        text = row.displayName,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("device_detail_name"),
-                    )
-                    Spacer(Modifier.width(WifiDims.Space2))
-                    PresenceBadge(presence = device.presence, cached = cached)
-                }
-                if (row.originalName != null) {
+                Text(
+                    text = row.displayName,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("device_detail_name"),
+                )
+                if (row.hasCustomName && row.originalName != null) {
                     Text(
                         text = "Nom du routeur : ${row.originalName}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("device_detail_original_name"),
-                    )
-                } else if (!dev.wifiadmin.app.data.DeviceIdentity.isPlaceholderName(device.name)) {
-                    Text(
-                        text = "Nom du routeur : ${device.name.trim()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("device_detail_original_name"),
                     )
                 }
-                Text(
-                    text = buildString {
-                        append(device.ip)
-                        append(" · ")
-                        append(device.bands.label())
-                        device.signal?.rssiDbm?.let {
-                            append(" · $it dBm — ${signalQualityLabel(it)}")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurface,
+            }
+            Spacer(Modifier.width(WifiDims.Space2))
+            PresenceBadge(presence = device.presence, cached = cached)
+        }
+
+        // 2. Scannable key-metrics strip (IP, Band, Signal)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
+        ) {
+            DetailMetricTile(
+                label = "Adresse IP",
+                value = device.ip.ifBlank { "—" },
+                modifier = Modifier.weight(1.25f),
+            )
+            DetailMetricTile(
+                label = "Connexion",
+                value = device.bands.label(),
+                modifier = Modifier.weight(1f),
+            )
+            device.signal?.rssiDbm?.let { rssi ->
+                DetailMetricTile(
+                    label = "Signal",
+                    value = "$rssi dBm",
+                    modifier = Modifier.weight(1f),
+                    trailing = { SignalBars(rssiDbm = rssi) },
                 )
             }
         }
 
-        // Primary actions (rename disabled if no canonical MAC key)
+        // 3. Thumb-friendly action bar
         Row(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
-            modifier = Modifier.padding(top = WifiDims.Space1),
         ) {
             FilledTonalButton(
                 onClick = onRename,
                 enabled = row.key != null,
                 shape = RoundedCornerShape(WifiDims.RadiusMd),
                 modifier = Modifier
+                    .weight(1f)
                     .heightIn(min = WifiDims.TouchMin)
                     .testTag("device_detail_rename_button"),
             ) {
@@ -790,128 +800,195 @@ internal fun DeviceDetailSheet(
                 Text("Renommer")
             }
             if (row.hasCustomName && row.key != null) {
-                TextButton(
+                OutlinedButton(
                     onClick = onRemoveName,
+                    shape = RoundedCornerShape(WifiDims.RadiusMd),
                     modifier = Modifier
+                        .weight(1f)
                         .heightIn(min = WifiDims.TouchMin)
                         .testTag("device_detail_remove_alias_button"),
                 ) {
                     Text(
                         text = "Retirer le surnom",
                         color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
 
-        Text(
-            text = "Statut",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier
-                .padding(top = WifiDims.Space2)
-                .semantics { heading() },
-        )
-        DetailRow(
-            label = "État",
-            value = if (cached) device.presence.cachedLabel() else device.presence.label(),
-            modifier = Modifier.testTag("device_detail_state"),
-        )
-
-        if (cached) {
-            Text(
-                text = formatSnapshotDate(capturedAtMillis)?.let { date ->
-                    "Données enregistrées le $date. Cet appareil n'est pas nécessairement connecté maintenant."
-                } ?: "Données enregistrées. Cet appareil n'est pas nécessairement connecté maintenant.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        HorizontalDivider(color = WifiAdminGlass.colors.divider)
-
-        Text(
-            text = "Chronologie",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier
-                .padding(top = WifiDims.Space1)
-                .semantics { heading() },
-        )
-        val lastSeen = row.lastSeenMillis
-        DetailRow(
-            label = "Dernière observation connue",
-            value = if (lastSeen == null) {
-                NEVER_SEEN_MESSAGE
-            } else {
-                val date = formatSnapshotDate(lastSeen) ?: ""
-                val relative = formatLastSeen(lastSeen, System.currentTimeMillis())
-                if (relative != null) "$relative — $date" else date
-            },
-            modifier = Modifier.testTag("device_detail_last_seen"),
-        )
-
-        HorizontalDivider(color = WifiAdminGlass.colors.divider)
-
-        Row(
+        // 4. Unified Status & Activity card
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            shape = RoundedCornerShape(WifiDims.RadiusCard),
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            Text(
-                text = "Détails techniques",
-                style = MaterialTheme.typography.titleMedium,
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() },
-            )
-            TextButton(
-                onClick = { detailsExpanded = !detailsExpanded },
-                modifier = Modifier.heightIn(min = WifiDims.TouchMin),
+                    .fillMaxWidth()
+                    .padding(horizontal = WifiDims.Space4, vertical = WifiDims.Space3),
+                verticalArrangement = Arrangement.spacedBy(WifiDims.Space1),
             ) {
-                Text(if (detailsExpanded) "Réduire" else "Voir tout")
+                Text(
+                    text = "État et activité",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
+                DetailRow(
+                    label = "État",
+                    value = if (cached) device.presence.cachedLabel() else device.presence.label(),
+                    modifier = Modifier.testTag("device_detail_state"),
+                )
+                HorizontalDivider(color = glass.divider)
+                val lastSeen = row.lastSeenMillis
+                DetailRow(
+                    label = "Dernière observation",
+                    value = if (lastSeen == null) {
+                        NEVER_SEEN_MESSAGE
+                    } else {
+                        val date = formatSnapshotDate(lastSeen) ?: ""
+                        val relative = formatLastSeen(lastSeen, System.currentTimeMillis())
+                        if (relative != null) "$relative — $date" else date
+                    },
+                    modifier = Modifier.testTag("device_detail_last_seen"),
+                )
+                if (cached) {
+                    Text(
+                        text = formatSnapshotDate(capturedAtMillis)?.let { date ->
+                            "Données en cache du $date."
+                        } ?: "Données en cache.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
-        val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(180)
-        AnimatedVisibility(
-            visible = detailsExpanded,
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(fadeMs)),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(fadeMs)),
+        // 5. Collapsible Technical Details card (no redundant IP/Band/Signal duplication)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(WifiDims.RadiusCard),
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            Column {
-                DetailRow(label = "MAC", value = device.mac)
-                DetailRow(label = "Adresse IP", value = device.ip)
-
-                device.ipv6?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = "IPv6", value = it)
-                }
-
-                DetailRow(label = "Bandes", value = device.bands.label())
-
-                device.signal?.ssid?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = "Réseau", value = it)
-                }
-
-                device.signal?.rssiDbm?.let {
-                    DetailRow(
-                        label = "Signal",
-                        value = "$it dBm — ${signalQualityLabel(it)}",
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = WifiDims.Space4, vertical = WifiDims.Space2),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Détails techniques",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { heading() },
                     )
+                    TextButton(
+                        onClick = { detailsExpanded = !detailsExpanded },
+                        modifier = Modifier.heightIn(min = WifiDims.TouchMin),
+                    ) {
+                        Text(if (detailsExpanded) "Réduire" else "Voir tout")
+                    }
                 }
 
-                device.signal?.txRateMbps?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = "Débit envoi", value = "$it Mbit/s")
-                }
+                val fadeMs = dev.wifiadmin.app.ui.components.rememberFadeMillis(180)
+                AnimatedVisibility(
+                    visible = detailsExpanded,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(fadeMs)),
+                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(fadeMs)),
+                ) {
+                    Column(modifier = Modifier.padding(bottom = WifiDims.Space2)) {
+                        DetailRow(label = "Adresse MAC", value = device.mac)
+                        HorizontalDivider(color = glass.divider)
+                        DetailRow(label = "Adresse IP", value = device.ip.ifBlank { "—" })
+                        HorizontalDivider(color = glass.divider)
+                        DetailRow(label = "Bandes", value = device.bands.label())
 
-                device.signal?.rxRateMbps?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = "Débit réception", value = "$it Mbit/s")
-                }
+                        device.ipv6?.takeIf { it.isNotBlank() }?.let {
+                            HorizontalDivider(color = glass.divider)
+                            DetailRow(label = "IPv6", value = it)
+                        }
 
-                device.interfaceName.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = "Interface", value = it)
-                }
+                        device.signal?.ssid?.takeIf { it.isNotBlank() }?.let {
+                            HorizontalDivider(color = glass.divider)
+                            DetailRow(label = "Réseau", value = it)
+                        }
 
-                device.leaseExpiry?.takeIf { it.isNotBlank() }?.let {
-                    DetailRow(label = "Bail DHCP", value = it)
+                        device.signal?.rssiDbm?.let {
+                            HorizontalDivider(color = glass.divider)
+                            DetailRow(label = "Qualité signal", value = signalQualityLabel(it))
+                        }
+
+                        device.signal?.txRateMbps?.takeIf { it.isNotBlank() }?.let {
+                            HorizontalDivider(color = glass.divider)
+                            DetailRow(label = "Débit envoi", value = "$it Mbit/s")
+                        }
+
+                        device.signal?.rxRateMbps?.takeIf { it.isNotBlank() }?.let {
+                            HorizontalDivider(color = glass.divider)
+                            DetailRow(label = "Débit réception", value = "$it Mbit/s")
+                        }
+
+                        device.interfaceName.takeIf { it.isNotBlank() }?.let {
+                            HorizontalDivider(color = glass.divider)
+                            DetailRow(label = "Interface", value = it)
+                        }
+
+                        device.leaseExpiry?.takeIf { it.isNotBlank() }?.let {
+                            HorizontalDivider(color = glass.divider)
+                            DetailRow(label = "Bail DHCP", value = it)
+                        }
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailMetricTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    trailing: @Composable (() -> Unit)? = null,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(WifiDims.RadiusMd),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = WifiDims.Space3, vertical = WifiDims.Space2),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(WifiDims.Space1),
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                trailing?.invoke()
             }
         }
     }

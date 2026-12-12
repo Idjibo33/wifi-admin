@@ -318,7 +318,7 @@ class DashboardViewModel(
 }
 
 /**
- * Formats a timestamp as a local wall-clock time such as `14:32:05`.
+ * Formats a timestamp as a French date and wall-clock time such as `31 oct. 2026 à 14:32:05`.
  *
  * @param millis the epoch milliseconds to format, or null.
  * @return the formatted time, or null when there is no timestamp.
@@ -327,6 +327,6 @@ fun formatLastRefresh(millis: Long?): String? {
     if (millis == null) return null
     // The day is part of the wording: a device list can be kept for
     // thirty days, and an hour without its date is useless.
-    val formatter = SimpleDateFormat("dd/MM/yyyy à HH:mm:ss", Locale.getDefault())
+    val formatter = SimpleDateFormat("d MMM yyyy 'à' HH:mm:ss", Locale.FRANCE)
     return formatter.format(Date(millis))
 }

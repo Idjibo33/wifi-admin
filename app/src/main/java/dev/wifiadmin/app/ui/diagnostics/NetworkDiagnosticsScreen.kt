@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Speed
@@ -78,7 +77,6 @@ import dev.wifiadmin.app.ui.theme.WifiDims
 fun NetworkDiagnosticsScreen(
     viewModel: NetworkDiagnosticsViewModel,
     onBack: (() -> Unit)? = null,
-    onOpenDevices: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     localNetworkPermissionState: LocalNetworkPermissionState? = null,
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
@@ -105,7 +103,6 @@ fun NetworkDiagnosticsScreen(
             state = state,
             onMeasureLatency = viewModel::measureLatency,
             onCancelLatency = viewModel::cancelLatencyProbe,
-            onOpenDevices = onOpenDevices,
             localNetworkPermissionState = localNetworkPermissionState,
             onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
             onOpenAppSettings = onOpenAppSettings,
@@ -121,7 +118,6 @@ internal fun NetworkDiagnosticsContent(
     state: NetworkDiagnosticsUiState,
     onMeasureLatency: () -> Unit,
     onCancelLatency: () -> Unit,
-    onOpenDevices: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     localNetworkPermissionState: LocalNetworkPermissionState? = null,
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
@@ -518,10 +514,7 @@ internal fun NetworkDiagnosticsContent(
                 key = { "weak-${it.mac}" },
                 contentType = { "weak-device" },
             ) { device ->
-                WeakSignalDeviceCard(
-                    device = device,
-                    onClick = onOpenDevices,
-                )
+                WeakSignalDeviceCard(device = device)
             }
         }
     }
@@ -564,12 +557,10 @@ private fun LatencyMetricTile(
 @Composable
 private fun WeakSignalDeviceCard(
     device: WeakSignalDevice,
-    onClick: (() -> Unit)? = null,
 ) {
     GlassSurface(
         tier = GlassTier.Standard,
         shape = RoundedCornerShape(WifiDims.RadiusCard),
-        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
