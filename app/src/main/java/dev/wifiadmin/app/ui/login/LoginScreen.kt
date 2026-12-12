@@ -178,9 +178,12 @@ fun LoginScreen(
                         wasDetected = state.hostWasDetected,
                     )
 
+                    val glass = WifiAdminGlass.colors
                     val fieldColors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = WifiAdminGlass.colors.elevatedFill,
-                        unfocusedContainerColor = WifiAdminGlass.colors.standardFill,
+                        focusedContainerColor = glass.elevatedFill,
+                        unfocusedContainerColor = glass.standardFill,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = glass.borderTop,
                     )
 
                     OutlinedTextField(

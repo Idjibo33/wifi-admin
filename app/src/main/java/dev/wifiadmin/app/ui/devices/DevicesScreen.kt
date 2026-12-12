@@ -291,16 +291,19 @@ fun DeviceList(
         }
 
         Column(modifier = Modifier.imePadding()) {
+            val glass = WifiAdminGlass.colors
             OutlinedTextField(
                 value = state.query,
                 onValueChange = onQueryChange,
                 label = { Text("Rechercher un appareil") },
                 placeholder = { Text("Nom, adresse IP ou MAC") },
                 singleLine = true,
-                shape = RoundedCornerShape(WifiDims.RadiusMd),
+                shape = RoundedCornerShape(WifiDims.RadiusHero),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = WifiAdminGlass.colors.elevatedFill,
-                    unfocusedContainerColor = WifiAdminGlass.colors.standardFill,
+                    focusedContainerColor = glass.elevatedFill,
+                    unfocusedContainerColor = glass.standardFill,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = glass.borderTop,
                 ),
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null)

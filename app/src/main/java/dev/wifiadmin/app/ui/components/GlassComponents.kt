@@ -100,8 +100,8 @@ fun GlassBackdrop(
                 .fillMaxSize()
                 .then(blurModifier)
         ) {
-            val topRightCenter = Offset(x = size.width * 0.88f, y = size.height * 0.10f)
-            val topRightRadius = size.minDimension * 0.65f
+            val topRightCenter = Offset(x = size.width * 0.85f, y = size.height * 0.14f)
+            val topRightRadius = size.minDimension * 0.72f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(glass.orbPrimary, Color.Transparent),
@@ -112,16 +112,28 @@ fun GlassBackdrop(
                 center = topRightCenter,
             )
 
-            val bottomLeftCenter = Offset(x = size.width * 0.14f, y = size.height * 0.82f)
-            val bottomLeftRadius = size.minDimension * 0.70f
+            val midLeftCenter = Offset(x = size.width * 0.12f, y = size.height * 0.46f)
+            val midLeftRadius = size.minDimension * 0.62f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(glass.orbSecondary, Color.Transparent),
-                    center = bottomLeftCenter,
-                    radius = bottomLeftRadius,
+                    center = midLeftCenter,
+                    radius = midLeftRadius,
                 ),
-                radius = bottomLeftRadius,
-                center = bottomLeftCenter,
+                radius = midLeftRadius,
+                center = midLeftCenter,
+            )
+
+            val bottomRightCenter = Offset(x = size.width * 0.78f, y = size.height * 0.86f)
+            val bottomRightRadius = size.minDimension * 0.68f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(glass.orbPrimary.copy(alpha = glass.orbPrimary.alpha * 0.7f), Color.Transparent),
+                    center = bottomRightCenter,
+                    radius = bottomRightRadius,
+                ),
+                radius = bottomRightRadius,
+                center = bottomRightCenter,
             )
         }
         content()
@@ -142,18 +154,36 @@ fun GlassSurface(
 ) {
     val glass = WifiAdminGlass.colors
     val borderBrush = when (tier) {
-        GlassTier.Tinted -> Brush.verticalGradient(listOf(glass.tintedBorderTop, glass.tintedBorderBottom))
-        GlassTier.Warning -> Brush.verticalGradient(listOf(glass.warningBorder, glass.borderBottom))
-        GlassTier.Error -> Brush.verticalGradient(listOf(glass.errorBorder, glass.borderBottom))
-        GlassTier.Standard, GlassTier.Elevated -> Brush.verticalGradient(listOf(glass.borderTop, glass.borderBottom))
+        GlassTier.Tinted -> Brush.linearGradient(listOf(glass.tintedBorderTop, glass.tintedBorderBottom))
+        GlassTier.Warning -> Brush.linearGradient(listOf(glass.warningBorder, glass.borderBottom))
+        GlassTier.Error -> Brush.linearGradient(listOf(glass.errorBorder, glass.borderBottom))
+        GlassTier.Standard, GlassTier.Elevated -> Brush.linearGradient(listOf(glass.borderTop, glass.borderBottom))
     }
 
+    val specularSheen = if (glass.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.30f)
+
     val backgroundModifier = when (tier) {
-        GlassTier.Standard -> Modifier.background(glass.standardFill, shape)
-        GlassTier.Elevated -> Modifier.background(glass.elevatedFill, shape)
+        GlassTier.Standard -> Modifier.background(
+            Brush.linearGradient(
+                listOf(
+                    glass.standardFill,
+                    glass.standardFill.copy(alpha = (glass.standardFill.alpha * 0.84f).coerceAtLeast(0.50f)),
+                )
+            ),
+            shape,
+        )
+        GlassTier.Elevated -> Modifier.background(
+            Brush.linearGradient(
+                listOf(
+                    glass.elevatedFill,
+                    glass.elevatedFill.copy(alpha = (glass.elevatedFill.alpha * 0.88f).coerceAtLeast(0.60f)),
+                )
+            ),
+            shape,
+        )
         GlassTier.Tinted -> Modifier.background(
             Brush.linearGradient(listOf(glass.tintedTop, glass.tintedBottom)),
-            shape
+            shape,
         )
         GlassTier.Warning -> Modifier.background(glass.warningFill, shape)
         GlassTier.Error -> Modifier.background(glass.errorFill, shape)
@@ -169,6 +199,10 @@ fun GlassSurface(
         modifier = modifier
             .clip(shape)
             .then(backgroundModifier)
+            .background(
+                Brush.verticalGradient(listOf(specularSheen, Color.Transparent)),
+                shape,
+            )
             .border(BorderStroke(WifiDims.BorderHairline, borderBrush), shape)
             .then(interactiveModifier),
         content = content,
