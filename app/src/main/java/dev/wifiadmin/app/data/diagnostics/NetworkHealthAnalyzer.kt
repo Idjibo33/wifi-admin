@@ -1,6 +1,7 @@
 package dev.wifiadmin.app.data.diagnostics
 
 import dev.wifiadmin.app.data.DeviceIdentity
+import dev.wifiadmin.app.data.DeviceMetadata
 import dev.wifiadmin.router.DevicePresence
 import dev.wifiadmin.router.DeviceSnapshot
 import dev.wifiadmin.router.WifiBand
@@ -102,7 +103,9 @@ object NetworkHealthAnalyzer {
                 if (rssi >= WEAK_SIGNAL_THRESHOLD_DBM) return@mapNotNull null
                 val key = DeviceIdentity.keyOf(device)
                 val custom = key?.let { customNames[it] }?.takeIf { it.isNotBlank() }
-                val fallbackName = device.name.ifBlank { device.ip.ifBlank { device.mac } }
+                val fallbackName = device.name.trim()
+                    .takeIf { !DeviceIdentity.isPlaceholderName(it) }
+                    ?: DeviceMetadata.UNNAMED_DEVICE_LABEL
                 WeakSignalDevice(
                     displayName = custom ?: fallbackName,
                     routerName = device.name,

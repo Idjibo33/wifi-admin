@@ -96,7 +96,7 @@ Le Glassmorphism dans WiFi Admin est **hiérarchique et fonctionnel**, jamais d�
 | `GlassBackdrop` | `GlassComponents.kt` | Arrière-plan atmosphérique dégradé + 2 halos radiaux (blur API 31+ / gradient API 26–30). |
 | `GlassSurface` | `GlassComponents.kt` | Conteneur vitré (`Standard`, `Elevated`, `Tinted`, `Warning`, `Error`) avec fond translucide et bordure 1 dp dégradée. |
 | `DeviceIconBadge` / `deviceCategoryIcon` | `DeviceVisuals.kt` | Médaillon vitré illustratif par type d'appareil + `rememberLocalPhoneName()` (`Settings.Global.DEVICE_NAME` / `Build.MODEL`). |
-| `ModalBottomSheet` translucide | `DevicesScreen.kt` | Fond `elevatedFill` semi-transparent (`86%` Dark / `90%` Light) + scrim léger (`0.42f` / `0.28f`). |
+| `ModalBottomSheet` | `DevicesScreen.kt` | Fond opaque `surfaceContainerHigh` + scrim Material 3 standard pour préserver le focus sans distraction visuelle. |
 | `GlassFloatingNavBar` | `GlassNavigation.kt` | Barre de navigation flottante en pilule translucide (4 onglets, gestion `navigationBarsPadding()`, cibles ≥ 48 dp). |
 | `GlassNavigationRail` | `GlassNavigation.kt` | Rail de navigation latéral vitré pour écrans larges (`>= 600.dp`). |
 | `AppTopBar` | `CommonComponents.kt` | En-tête unifié pour tous les écrans (titre, sous-titre horodaté, bouton refresh animé ou retour, zéro fond opaque brutal). |

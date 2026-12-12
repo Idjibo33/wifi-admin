@@ -164,14 +164,12 @@ fun DevicesScreen(
         state.rows.firstOrNull { it.key != null && it.key == current.key } ?: current
     }
     if (row != null) {
-        val glass = WifiAdminGlass.colors
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { selectedRow = null },
             sheetState = sheetState,
             shape = RoundedCornerShape(topStart = WifiDims.RadiusHero, topEnd = WifiDims.RadiusHero),
-            containerColor = glass.elevatedFill,
-            scrimColor = Color.Black.copy(alpha = if (glass.isDark) 0.42f else 0.28f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             DeviceDetailSheet(
                 row = row,
@@ -743,9 +741,9 @@ internal fun DeviceDetailSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.testTag("device_detail_original_name"),
                     )
-                } else if (device.name.isNotBlank()) {
+                } else if (!dev.wifiadmin.app.data.DeviceIdentity.isPlaceholderName(device.name)) {
                     Text(
-                        text = "Nom du routeur : ${device.name}",
+                        text = "Nom du routeur : ${device.name.trim()}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.testTag("device_detail_original_name"),

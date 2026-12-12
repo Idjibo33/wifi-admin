@@ -44,7 +44,7 @@ data class DeviceRow(
             if (!custom.isNullOrEmpty()) return custom
 
             val original = device.name.trim()
-            return if (original.isEmpty() || original == DeviceIdentity.UNKNOWN_DEVICE_NAME) {
+            return if (DeviceIdentity.isPlaceholderName(original)) {
                 DeviceMetadata.UNNAMED_DEVICE_LABEL
             } else {
                 original
@@ -62,9 +62,7 @@ data class DeviceRow(
         get() {
             if (!hasCustomName) return null
             val original = device.name.trim()
-            return original.takeIf {
-                it.isNotEmpty() && it != DeviceIdentity.UNKNOWN_DEVICE_NAME
-            }
+            return original.takeIf { !DeviceIdentity.isPlaceholderName(it) }
         }
 
     /** When the device was last observed by a confirmed read. */
