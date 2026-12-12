@@ -90,31 +90,45 @@ object SpeedTestHistoryCodec {
     }
 }
 
-class SpeedTestPreferencesStore(private val context: Context) {
+interface SpeedTestPreferencesStorage {
+    val hasConsented: Flow<Boolean>
+    val history: Flow<List<SpeedTestResult>>
+    suspend fun setConsent(agreed: Boolean)
+    suspend fun saveResult(result: SpeedTestResult)
+    suspend fun clearHistory()
+}
+
+class SpeedTestPreferencesStore(private val context: Context) : SpeedTestPreferencesStorage {
     private object Keys {
         val CONSENT = androidx.datastore.preferences.core.booleanPreferencesKey("speedtest_consent")
         val HISTORY = stringPreferencesKey("speedtest_history_json")
     }
 
-    val hasConsented: Flow<Boolean> = context.speedTestHistory.data.map { it[Keys.CONSENT] ?: false }
+    override val hasConsented: Flow<Boolean> = context.speedTestHistory.data.map { it[Keys.CONSENT] ?: false }
     /** The newest first list of finished tests. */
-    val history: Flow<List<SpeedTestResult>> = context.speedTestHistory.data.map {
+    override val history: Flow<List<SpeedTestResult>> = context.speedTestHistory.data.map {
         SpeedTestHistoryCodec.decode(it[Keys.HISTORY], System.currentTimeMillis())
     }
 
-    suspend fun setConsent(agreed: Boolean) {
+    override suspend fun setConsent(agreed: Boolean) {
         context.speedTestHistory.edit { it[Keys.CONSENT] = agreed }
     }
 
-    suspend fun saveResult(result: SpeedTestResult) {
+    override suspend fun saveResult(result: SpeedTestResult) {
         context.speedTestHistory.edit { prefs ->
             val existing = SpeedTestHistoryCodec.decode(prefs[Keys.HISTORY], System.currentTimeMillis())
+            val alreadyStored = existing.any {
+                it.capturedAtWallMillis == result.capturedAtWallMillis &&
+                    it.downloadBytes == result.downloadBytes &&
+                    it.uploadBytes == result.uploadBytes
+            }
+            if (alreadyStored) return@edit
             val next = (listOf(result) + existing).take(SpeedTestHistoryCodec.MAX_ENTRIES)
             prefs[Keys.HISTORY] = SpeedTestHistoryCodec.encode(next)
         }
     }
 
-    suspend fun clearHistory() {
+    override suspend fun clearHistory() {
         context.speedTestHistory.edit { it.remove(Keys.HISTORY) }
     }
 }

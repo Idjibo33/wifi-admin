@@ -8,7 +8,7 @@ import dev.wifiadmin.app.data.speedtest.CancelReason
 import dev.wifiadmin.app.data.speedtest.SpeedTestFailure
 import dev.wifiadmin.app.data.speedtest.SpeedTestPhase
 import dev.wifiadmin.app.data.speedtest.SpeedTestPolicy
-import dev.wifiadmin.app.data.speedtest.SpeedTestPreferencesStore
+import dev.wifiadmin.app.data.speedtest.SpeedTestPreferencesStorage
 import dev.wifiadmin.app.data.speedtest.SpeedTestRepository
 import dev.wifiadmin.app.data.speedtest.SpeedTestResult
 import dev.wifiadmin.app.data.speedtest.SpeedTestState
@@ -57,13 +57,15 @@ data class SpeedTestUiState(
  */
 class SpeedTestViewModel(
     private val repository: SpeedTestRepository,
-    private val preferences: SpeedTestPreferencesStore,
+    private val preferences: SpeedTestPreferencesStorage,
     private val monitor: NetworkMonitor,
     private val linkProvider: dev.wifiadmin.app.data.speedtest.WifiLinkInfoProvider? = null,
     private val providerLabel: String? = null,
     private val targetHost: String? = null,
     private val initiallyDisabled: Boolean = true,
 ) : ViewModel() {
+
+    private var lastSavedResultAtMillis: Long? = null
 
     private val _state = MutableStateFlow(
         SpeedTestUiState(
@@ -82,8 +84,22 @@ class SpeedTestViewModel(
             }
         }
         viewModelScope.launch {
+            preferences.history.collect { entries ->
+                val latest = entries.firstOrNull()
+                if (_state.value.result == null) {
+                    _state.value = _state.value.copy(previousResult = latest)
+                }
+            }
+        }
+        viewModelScope.launch {
             repository.state.collect { repoState ->
                 val current = _state.value
+                if (repoState is SpeedTestState.Done &&
+                    lastSavedResultAtMillis != repoState.result.capturedAtWallMillis
+                ) {
+                    lastSavedResultAtMillis = repoState.result.capturedAtWallMillis
+                    runCatching { preferences.saveResult(repoState.result) }
+                }
                 _state.value = when (repoState) {
                     SpeedTestState.Idle -> current.copy(isRunning = false)
                     is SpeedTestState.Running -> current.copy(
