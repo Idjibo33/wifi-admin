@@ -10,6 +10,7 @@ import dev.wifiadmin.app.data.speedtest.SpeedTestPolicy
 import dev.wifiadmin.app.data.speedtest.SpeedTestPreferencesStorage
 import dev.wifiadmin.app.data.speedtest.SpeedTestRepository
 import dev.wifiadmin.app.data.speedtest.SpeedTestResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +48,7 @@ class SpeedTestViewModelTest {
     private class FakePreferences(
         initialConsent: Boolean = false,
         initialHistory: List<SpeedTestResult> = emptyList(),
+        private val saveGate: CompletableDeferred<Unit>? = null,
     ) : SpeedTestPreferencesStorage {
         private val _consent = MutableStateFlow(initialConsent)
         private val _history = MutableStateFlow(initialHistory)
@@ -61,6 +63,7 @@ class SpeedTestViewModelTest {
         }
 
         override suspend fun saveResult(result: SpeedTestResult) {
+            saveGate?.await()
             savedResults += result
             val already = _history.value.any {
                 it.capturedAtWallMillis == result.capturedAtWallMillis &&
@@ -87,6 +90,7 @@ class SpeedTestViewModelTest {
             )
         )
         private val flow = MutableStateFlow<LocalNetworkStatus>(wifi)
+        fun setStatus(status: LocalNetworkStatus) { flow.value = status }
         override fun currentStatus(): LocalNetworkStatus = flow.value
         override fun observeStatus(): Flow<LocalNetworkStatus> = flow
     }
@@ -257,5 +261,47 @@ class SpeedTestViewModelTest {
         assertEquals(1.5, entry.jitterMillis!!, 0.001)
         assertEquals(6_155L, entry.downloadDurationMillis)
         assertEquals(4_004L, entry.uploadDurationMillis)
+    }
+
+    @Test
+    fun `concurrent network loss while persisting result is not clobbered`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val prefs = FakePreferences(initialConsent = true, saveGate = gate)
+        val monitor = WifiMonitor()
+        val repo = SpeedTestRepository(
+            engine = FakeSpeedTestEngine(chunkDelayMillis = 0L),
+            monitor = monitor,
+            scope = this,
+            ioDispatcher = dispatcher,
+            policy = SpeedTestPolicy(),
+        )
+
+        val vm = SpeedTestViewModel(
+            repository = repo,
+            preferences = prefs,
+            monitor = monitor,
+            initiallyDisabled = false,
+        )
+        advanceUntilIdle()
+
+        vm.start()
+        advanceUntilIdle()
+
+        // Result is already visible on screen even while persistence is suspended.
+        assertNotNull(vm.state.value.result)
+        assertTrue(vm.state.value.isNetworkOk)
+
+        // Wi-Fi drops while saveResult() is suspended.
+        monitor.setStatus(LocalNetworkStatus.NoWifi)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.isNetworkOk)
+
+        // Completing persistence must NOT overwrite isNetworkOk back to true.
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(vm.state.value.isNetworkOk)
+        assertNotNull(vm.state.value.result)
+        assertEquals(1, prefs.savedResults.size)
     }
 }

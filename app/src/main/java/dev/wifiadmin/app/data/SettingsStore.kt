@@ -20,15 +20,20 @@ private val Context.dataStore by preferencesDataStore(name = "wifi_admin_setting
  * The router address is not a setting: it is read from the current Wi-Fi
  * network, so there is nothing to persist or to get wrong.
  */
-class SettingsStore(private val context: Context) {
+interface SettingsStorage {
+    val username: Flow<String>
+    suspend fun saveUsername(username: String)
+}
+
+class SettingsStore(private val context: Context) : SettingsStorage {
 
     private object Keys {
         val USERNAME = stringPreferencesKey("router_username")
     }
 
-    val username: Flow<String> = context.dataStore.data.map { it[Keys.USERNAME] ?: DEFAULT_USERNAME }
+    override val username: Flow<String> = context.dataStore.data.map { it[Keys.USERNAME] ?: DEFAULT_USERNAME }
 
-    suspend fun saveUsername(username: String) {
+    override suspend fun saveUsername(username: String) {
         context.dataStore.edit { it[Keys.USERNAME] = username.trim() }
     }
 

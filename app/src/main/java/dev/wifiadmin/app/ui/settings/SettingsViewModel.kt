@@ -3,10 +3,12 @@ package dev.wifiadmin.app.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.wifiadmin.app.data.RouterRepository
+import dev.wifiadmin.app.data.SettingsStorage
 import dev.wifiadmin.app.data.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The state of the settings screen. */
@@ -25,7 +27,7 @@ data class SettingsUiState(
  */
 class SettingsViewModel(
     private val repository: RouterRepository,
-    private val settingsStore: SettingsStore
+    private val settingsStore: SettingsStorage
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState())
@@ -34,22 +36,22 @@ class SettingsViewModel(
     init {
         viewModelScope.launch {
             settingsStore.username.collect { username ->
-                _state.value = _state.value.copy(username = username)
+                _state.update { it.copy(username = username) }
             }
         }
     }
 
     fun onUsernameChanged(username: String) {
-        _state.value = _state.value.copy(username = username, savedConfirmation = false)
+        _state.update { it.copy(username = username, savedConfirmation = false) }
     }
 
     /** Saves the administrator name. */
     fun save() {
         if (_state.value.isSaving) return
-        _state.value = _state.value.copy(isSaving = true, savedConfirmation = false)
+        _state.update { it.copy(isSaving = true, savedConfirmation = false) }
         viewModelScope.launch {
             settingsStore.saveUsername(_state.value.username)
-            _state.value = _state.value.copy(isSaving = false, savedConfirmation = true)
+            _state.update { it.copy(isSaving = false, savedConfirmation = true) }
         }
     }
 

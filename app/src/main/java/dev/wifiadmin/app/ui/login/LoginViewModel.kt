@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What happened on the last connection attempt. */
@@ -98,7 +99,7 @@ class LoginViewModel(
             source.collect { stored ->
                 val trimmed = stored.trim()
                 if (!usernameEditedByUser && trimmed.isNotEmpty()) {
-                    _state.value = _state.value.copy(username = trimmed)
+                    _state.update { it.copy(username = trimmed) }
                 }
             }
         }
@@ -146,37 +147,41 @@ class LoginViewModel(
         viewModelScope.launch {
             resolver.observeSuggestedAddress().collect { suggestion ->
                 if (suggestion.isNullOrBlank()) {
-                    _state.value = _state.value.copy(hostWasDetected = false)
+                    _state.update { it.copy(hostWasDetected = false) }
                     return@collect
                 }
-                _state.value = _state.value.copy(
-                    host = suggestion,
-                    hostWasDetected = true
-                )
+                _state.update {
+                    it.copy(
+                        host = suggestion,
+                        hostWasDetected = true
+                    )
+                }
             }
         }
     }
 
     fun onUsernameChanged(username: String) {
         usernameEditedByUser = true
-        _state.value = _state.value.copy(username = username)
+        _state.update { it.copy(username = username) }
     }
 
     /** Opens the session and reports the outcome. */
     fun connect(host: String, username: String, password: String) {
         if (_state.value.isConnecting) return
 
-        _state.value = _state.value.copy(
-            host = host,
-            username = username,
-            isConnecting = true
-        )
+        _state.update {
+            it.copy(
+                host = host,
+                username = username,
+                isConnecting = true
+            )
+        }
         _result.value = LoginResult.None
 
         viewModelScope.launch(repository.networkDispatcher) {
             val accepted = repository.connect(host, username, password)
             val error = repository.state.value.error
-            _state.value = _state.value.copy(isConnecting = false)
+            _state.update { it.copy(isConnecting = false) }
             _result.value = when (error) {
                 null -> if (accepted) LoginResult.Success else LoginResult.InvalidCredentials
                 is RouterUnavailableException.Unreachable -> LoginResult.NetworkError

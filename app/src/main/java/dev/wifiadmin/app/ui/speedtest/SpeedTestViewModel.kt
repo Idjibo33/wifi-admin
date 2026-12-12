@@ -13,9 +13,11 @@ import dev.wifiadmin.app.data.speedtest.SpeedTestRepository
 import dev.wifiadmin.app.data.speedtest.SpeedTestResult
 import dev.wifiadmin.app.data.speedtest.SpeedTestState
 import dev.wifiadmin.app.data.speedtest.WifiLinkInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -80,60 +82,67 @@ class SpeedTestViewModel(
     init {
         viewModelScope.launch {
             preferences.hasConsented.collect { consented ->
-                _state.value = _state.value.copy(hasConsented = consented)
+                _state.update { it.copy(hasConsented = consented) }
             }
         }
         viewModelScope.launch {
             preferences.history.collect { entries ->
                 val latest = entries.firstOrNull()
-                if (_state.value.result == null) {
-                    _state.value = _state.value.copy(previousResult = latest)
+                _state.update { current ->
+                    if (current.result == null) current.copy(previousResult = latest) else current
                 }
             }
         }
         viewModelScope.launch {
             repository.state.collect { repoState ->
-                val current = _state.value
+                _state.update { current ->
+                    when (repoState) {
+                        SpeedTestState.Idle -> current.copy(isRunning = false)
+                        is SpeedTestState.Running -> current.copy(
+                            phase = repoState.phase,
+                            isRunning = true,
+                            isCancelled = false,
+                            failure = null,
+                            currentMbps = repoState.downloadMbps ?: repoState.uploadMbps,
+                        )
+                        is SpeedTestState.Done -> current.copy(
+                            isRunning = false,
+                            phase = null,
+                            result = repoState.result,
+                            previousResult = repoState.result,
+                            downloadMbps = repoState.result.downloadMbps,
+                            uploadMbps = repoState.result.uploadMbps,
+                            latencyMillis = repoState.result.latencyMillis,
+                            jitterMillis = repoState.result.jitterMillis,
+                            currentMbps = repoState.result.downloadMbps,
+                            wifiLink = repoState.result.wifiLink ?: current.wifiLink,
+                            failure = null,
+                            providerLabel = repoState.result.providerLabel,
+                            targetHost = extractTargetHost(repoState.result.providerLabel) ?: current.targetHost,
+                        )
+                        SpeedTestState.Cancelled -> current.copy(
+                            isRunning = false,
+                            phase = null,
+                            isCancelled = true,
+                        )
+                        is SpeedTestState.Failed -> current.copy(
+                            isRunning = false,
+                            phase = null,
+                            failure = repoState.reason,
+                        )
+                    }
+                }
                 if (repoState is SpeedTestState.Done &&
                     lastSavedResultAtMillis != repoState.result.capturedAtWallMillis
                 ) {
                     lastSavedResultAtMillis = repoState.result.capturedAtWallMillis
-                    runCatching { preferences.saveResult(repoState.result) }
-                }
-                _state.value = when (repoState) {
-                    SpeedTestState.Idle -> current.copy(isRunning = false)
-                    is SpeedTestState.Running -> current.copy(
-                        phase = repoState.phase,
-                        isRunning = true,
-                        isCancelled = false,
-                        failure = null,
-                        currentMbps = repoState.downloadMbps ?: repoState.uploadMbps,
-                    )
-                    is SpeedTestState.Done -> current.copy(
-                        isRunning = false,
-                        phase = null,
-                        result = repoState.result,
-                        previousResult = repoState.result,
-                        downloadMbps = repoState.result.downloadMbps,
-                        uploadMbps = repoState.result.uploadMbps,
-                        latencyMillis = repoState.result.latencyMillis,
-                        jitterMillis = repoState.result.jitterMillis,
-                        currentMbps = repoState.result.downloadMbps,
-                        wifiLink = repoState.result.wifiLink ?: current.wifiLink,
-                        failure = null,
-                        providerLabel = repoState.result.providerLabel,
-                        targetHost = extractTargetHost(repoState.result.providerLabel) ?: current.targetHost,
-                    )
-                    SpeedTestState.Cancelled -> current.copy(
-                        isRunning = false,
-                        phase = null,
-                        isCancelled = true,
-                    )
-                    is SpeedTestState.Failed -> current.copy(
-                        isRunning = false,
-                        phase = null,
-                        failure = repoState.reason,
-                    )
+                    try {
+                        preferences.saveResult(repoState.result)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Persistence failure must never crash or wipe the displayed result.
+                    }
                 }
             }
         }
@@ -143,9 +152,12 @@ class SpeedTestViewModel(
         viewModelScope.launch {
             monitor.observeStatus().collect { status ->
                 val ok = status is LocalNetworkStatus.LocalWifi
-                _state.value = _state.value.copy(isNetworkOk = ok)
-                if (ok) {
-                    _state.value = _state.value.copy(wifiLink = linkProvider?.current())
+                val link = if (ok) linkProvider?.current() else null
+                _state.update { current ->
+                    current.copy(
+                        isNetworkOk = ok,
+                        wifiLink = if (ok) link else current.wifiLink,
+                    )
                 }
             }
         }
@@ -154,7 +166,7 @@ class SpeedTestViewModel(
     /** The user tapped "Lancer" — the only entry point of a test. */
     fun start() {
         if (!_state.value.hasConsented) {
-            _state.value = _state.value.copy(showConsent = true)
+            _state.update { it.copy(showConsent = true) }
             return
         }
         repository.start()
@@ -164,13 +176,13 @@ class SpeedTestViewModel(
     fun acceptConsentAndStart() {
         viewModelScope.launch {
             preferences.setConsent(true)
-            _state.value = _state.value.copy(showConsent = false)
+            _state.update { it.copy(showConsent = false) }
             repository.start()
         }
     }
 
     fun dismissConsent() {
-        _state.value = _state.value.copy(showConsent = false)
+        _state.update { it.copy(showConsent = false) }
     }
 
     fun cancel() {
