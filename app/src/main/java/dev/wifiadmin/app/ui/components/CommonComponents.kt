@@ -4,8 +4,10 @@ import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,12 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,19 +34,24 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiDims
 
 /**
@@ -88,7 +94,7 @@ fun signalBarsLevel(rssiDbm: Int?): Int = when {
 }
 
 /**
- * A compact statistic card.
+ * A compact glass statistic card.
  *
  * @param value the number to show. It comes from the router at runtime; it is
  *   never a constant.
@@ -99,24 +105,24 @@ fun StatCard(
     value: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    accent: Boolean = false
+    accent: Boolean = false,
+    onClick: (() -> Unit)? = null,
 ) {
-    Card(
+    GlassSurface(
         modifier = modifier
             .semantics {
                 stateDescription = statCardDescription(label, value)
             },
-        colors = CardDefaults.cardColors(
-            containerColor = if (accent) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            }
-        )
+        tier = if (accent) GlassTier.Tinted else GlassTier.Standard,
+        shape = RoundedCornerShape(WifiDims.RadiusCard),
+        onClick = onClick,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = WifiDims.CardPaddingH, vertical = WifiDims.CardPaddingV),
-            verticalArrangement = Arrangement.spacedBy(WifiDims.Space1)
+            modifier = Modifier.padding(
+                horizontal = WifiDims.CardPaddingH,
+                vertical = WifiDims.CardPaddingV,
+            ),
+            verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -124,7 +130,7 @@ fun StatCard(
                     contentDescription = null,
                     modifier = Modifier.size(WifiDims.IconSm),
                     tint = if (accent) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     }
@@ -133,22 +139,15 @@ fun StatCard(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (accent) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall,
-                color = if (accent) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
+                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -158,17 +157,31 @@ fun StatCard(
 @Composable
 fun LoadingState(message: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(WifiDims.Space8),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(WifiDims.Space8)
+            .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WifiDims.Space4)
+        verticalArrangement = Arrangement.spacedBy(WifiDims.Space4),
     ) {
-        CircularProgressIndicator()
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        GlassSurface(
+            tier = GlassTier.Elevated,
+            shape = RoundedCornerShape(WifiDims.RadiusHero),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = WifiDims.Space6, vertical = WifiDims.Space6),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(WifiDims.Space4),
+            ) {
+                CircularProgressIndicator(strokeWidth = 3.dp)
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
 }
 
@@ -183,39 +196,56 @@ fun ErrorState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(WifiDims.Space8)
+            .padding(WifiDims.Space6)
             .semantics { liveRegion = LiveRegionMode.Assertive },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WifiDims.Space3)
     ) {
-        Icon(
-            imageVector = Icons.Default.CloudOff,
-            contentDescription = null,
-            modifier = Modifier.size(WifiDims.IconState),
-            tint = MaterialTheme.colorScheme.error
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        if (onRetry != null) {
-            OutlinedButton(onClick = onRetry) {
-                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(WifiDims.Space2))
-                Text("Réessayer")
+        GlassSurface(
+            tier = GlassTier.Error,
+            shape = RoundedCornerShape(WifiDims.RadiusHero),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(WifiDims.Space6),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(WifiDims.Space3),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CloudOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(WifiDims.IconState),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                if (onRetry != null) {
+                    OutlinedButton(
+                        onClick = onRetry,
+                        modifier = Modifier.heightIn(min = WifiDims.TouchMin),
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(WifiDims.Space2))
+                        Text("Réessayer")
+                    }
+                }
             }
         }
     }
 }
 
-/** The empty state, used when the router reports no device. */
+/** The empty state, used when the router reports no device or no match. */
 @Composable
 fun EmptyState(
     message: String,
@@ -225,38 +255,42 @@ fun EmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(WifiDims.Space8)
+            .padding(WifiDims.Space4)
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(WifiDims.Space3)
     ) {
-        Icon(
-            imageVector = Icons.Default.Devices,
-            contentDescription = null,
-            modifier = Modifier.size(WifiDims.IconState),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        action?.invoke()
+        GlassSurface(
+            tier = GlassTier.Standard,
+            shape = RoundedCornerShape(WifiDims.RadiusCard),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(WifiDims.Space6),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(WifiDims.Space3),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Devices,
+                    contentDescription = null,
+                    modifier = Modifier.size(WifiDims.IconState),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                action?.invoke()
+            }
+        }
     }
 }
 
 /**
  * The banner shown when the data on screen is not a fresh, complete read.
- *
- * It is deliberately explicit: the devices were observed at the given moment,
- * not now. The reason is part of the wording, because a lost router, a lost
- * network and a failed synchronisation are three different situations.
- *
- * @param capturedAtMillis when the displayed snapshot was read from the
- *   router, or null when the date is unknown.
- * @param reason why the data is not fresh.
- * @param detail the precise failure, shown as a second line when available.
  */
 @Composable
 fun CachedDataBanner(
@@ -267,31 +301,36 @@ fun CachedDataBanner(
     actions: @Composable (() -> Unit)? = null,
 ) {
     val message = staleDataMessage(reason, capturedAtMillis)
+    val tier = if (reason == StaleDataReason.PERMISSION_DENIED) GlassTier.Error else GlassTier.Warning
+    val iconTint = if (reason == StaleDataReason.PERMISSION_DENIED) {
+        MaterialTheme.colorScheme.error
+    } else {
+        WifiAdminGlass.colors.signalMedium
+    }
 
-    Card(
+    GlassSurface(
         modifier = modifier
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Polite },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer
-        )
+        tier = tier,
+        shape = RoundedCornerShape(WifiDims.RadiusMd),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = WifiDims.Space4, vertical = WifiDims.CardPaddingV),
-            horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
-            verticalAlignment = Alignment.Top
+            horizontalArrangement = Arrangement.spacedBy(WifiDims.Space3),
+            verticalAlignment = Alignment.Top,
         ) {
             Icon(
                 imageVector = Icons.Default.Info,
                 contentDescription = null,
                 modifier = Modifier.size(WifiDims.IconBanner),
-                tint = MaterialTheme.colorScheme.onTertiaryContainer
+                tint = iconTint,
             )
             Column(verticalArrangement = Arrangement.spacedBy(WifiDims.Space1)) {
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (detail != null && reason != StaleDataReason.NETWORK_CHANGED &&
                     reason != StaleDataReason.PERMISSION_DENIED
@@ -299,7 +338,7 @@ fun CachedDataBanner(
                     Text(
                         text = detail,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (actions != null) {
@@ -310,7 +349,7 @@ fun CachedDataBanner(
     }
 }
 
-/** A label/value row used in the detail sheets. */
+/** A label/value row used in detail sheets and technical cards. */
 @Composable
 fun DetailRow(
     label: String,
@@ -318,32 +357,33 @@ fun DetailRow(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = WifiDims.Space2),
-        verticalAlignment = Alignment.Top
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = WifiDims.Space2),
+        verticalAlignment = Alignment.Top,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.45f)
+            modifier = Modifier.weight(0.45f),
         )
         Spacer(Modifier.width(WifiDims.Space3))
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(0.55f)
+            modifier = Modifier.weight(0.55f),
         )
     }
 }
 
 /**
- * Shared top bar: title, freshness subtitle and refresh action.
+ * Unified transparent top bar over [GlassBackdrop].
  *
- * The subtitle is the first line of the freshness information: the user sees
- * the age of the data without reading the content. The refresh button keeps
- * the 48 dp target and shows a spinner while a refresh with existing data
- * runs, never hiding the list.
+ * Used across every top-level screen (Dashboard, Devices, Diagnostics, Settings)
+ * so headers share one typographic hierarchy, status-bar inset handling, and
+ * refresh affordance.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -352,50 +392,89 @@ fun AppTopBar(
     subtitle: String?,
     isRefreshing: Boolean,
     isLoadingWithData: Boolean,
-    onRefresh: () -> Unit,
-    modifier: Modifier = Modifier
+    onRefresh: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    refreshContentDescription: String = "Actualiser",
 ) {
     TopAppBar(
         modifier = modifier,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        navigationIcon = {
+            if (onBack != null) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.heightIn(min = WifiDims.TouchMin),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Retour",
+                    )
+                }
+            }
+        },
         title = {
             Column {
-                Text(text = title, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         },
         actions = {
-            IconButton(
-                onClick = onRefresh,
-                enabled = !isRefreshing,
-                modifier = Modifier.heightIn(min = WifiDims.TouchMin)
-            ) {
-                if (isRefreshing || isLoadingWithData) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Actualiser"
-                    )
+            if (onRefresh != null) {
+                val busy = isRefreshing || isLoadingWithData
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+                    modifier = Modifier.padding(end = WifiDims.Space2),
+                ) {
+                    IconButton(
+                        onClick = onRefresh,
+                        enabled = !busy,
+                        modifier = Modifier
+                            .heightIn(min = WifiDims.TouchMin)
+                            .semantics {
+                                contentDescription = if (busy) "Actualisation en cours" else refreshContentDescription
+                            },
+                    ) {
+                        if (busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                            )
+                        }
+                    }
                 }
             }
-        }
+        },
     )
 }
 
 /**
  * Shared screen body: fade between loading, error and content.
- *
- * The key is a stable boolean pair, never the whole UiState (copied at
- * every poll), so the fade never re-triggers on the periodic refresh.
  */
 @Composable
 fun ScreenContent(
@@ -433,7 +512,7 @@ fun ScreenContent(
     }
 }
 
-/** A section title with its item count, announced as a heading. */
+/** A section title with its item count in a glass pill, announced as a heading. */
 @Composable
 fun SectionHeader(
     title: String,
@@ -443,7 +522,7 @@ fun SectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = WifiDims.Space2)
+            .padding(top = WifiDims.Space3, bottom = WifiDims.Space1)
             .semantics { heading() },
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -453,19 +532,16 @@ fun SectionHeader(
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Text(
+        GlassPill(
             text = count.toString(),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            textStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
         )
     }
 }
 
 /**
  * Four-bar signal visualisation.
- *
- * The colour is never the only channel: the label and the numeric value
- * stay readable, and the screen reader gets [signalQualityLabel].
  */
 @Composable
 fun SignalBars(
@@ -473,7 +549,13 @@ fun SignalBars(
     modifier: Modifier = Modifier
 ) {
     val level = signalBarsLevel(rssiDbm)
-    val active = MaterialTheme.colorScheme.primary
+    val glass = WifiAdminGlass.colors
+    val active = when {
+        rssiDbm == null -> MaterialTheme.colorScheme.primary
+        rssiDbm >= -65 -> glass.signalGood
+        rssiDbm >= -75 -> glass.signalMedium
+        else -> glass.signalWeak
+    }
     val inactive = MaterialTheme.colorScheme.surfaceContainerHighest
     Row(
         modifier = modifier.semantics {
@@ -487,15 +569,15 @@ fun SignalBars(
             Surface(
                 modifier = Modifier
                     .width(4.dp)
-                    .size(width = 4.dp, height = (4 + index * 3).dp),
-                shape = RoundedCornerShape(1.dp),
+                    .size(width = 4.dp, height = (5 + index * 3).dp),
+                shape = RoundedCornerShape(2.dp),
                 color = if (filled) active else inactive
             ) {}
         }
     }
 }
 
-/** A soft banner whose detail can be expanded. */
+/** A frosted glass notice banner whose detail can be expanded. */
 @Composable
 fun InfoNoticeCard(
     title: String,
@@ -504,35 +586,46 @@ fun InfoNoticeCard(
     expanded: Boolean,
     onToggle: () -> Unit
 ) {
-    Card(
+    val fadeMs = rememberFadeMillis(200)
+    GlassSurface(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
+        tier = GlassTier.Standard,
+        shape = RoundedCornerShape(WifiDims.RadiusCard),
     ) {
         Column(modifier = Modifier.padding(WifiDims.Space4)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
+            ) {
                 Icon(
                     imageVector = Icons.Default.Info,
                     contentDescription = null,
                     modifier = Modifier.size(WifiDims.IconBanner),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    tint = MaterialTheme.colorScheme.primary,
                 )
-                Spacer(Modifier.width(WifiDims.Space2))
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.weight(1f)
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(onClick = onToggle) { Text(if (expanded) "Réduire" else "Savoir plus") }
+                OutlinedButton(
+                    onClick = onToggle,
+                    modifier = Modifier.heightIn(min = WifiDims.TouchMin),
+                ) {
+                    Text(if (expanded) "Réduire" else "Savoir plus")
+                }
             }
-            AnimatedVisibility(visible = expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn(tween(fadeMs)) + expandVertically(tween(fadeMs)),
+                exit = fadeOut(tween(fadeMs)) + shrinkVertically(tween(fadeMs)),
+            ) {
                 Text(
                     text = body,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(top = WifiDims.Space2)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = WifiDims.Space3),
                 )
             }
         }

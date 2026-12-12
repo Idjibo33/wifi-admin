@@ -1,9 +1,11 @@
 package dev.wifiadmin.app.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,65 +22,79 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.wifiadmin.app.ui.components.AppTopBar
 import dev.wifiadmin.app.ui.components.DetailRow
+import dev.wifiadmin.app.ui.components.GlassBackdrop
+import dev.wifiadmin.app.ui.components.GlassSurface
+import dev.wifiadmin.app.ui.components.GlassTier
+import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
 
 /**
  * The settings screen.
  *
- * Only the administrator name is persisted. The password is deliberately
- * absent: the user types it again on each session. The router address is not
- * a setting either: it is read from the current Wi-Fi network.
+ * Only the administrator name is persisted. The password is never stored and
+ * the router address is resolved from the current Wi-Fi gateway.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     appVersionName: String,
     routerDisplayName: String,
     onDisconnected: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var confirmDisconnect by remember { mutableStateOf(false) }
+    var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
+    val glass = WifiAdminGlass.colors
 
-    Scaffold(
-        modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Réglages") }) }
-    ) { innerPadding ->
+    val canSave = !state.isSaving && state.username.isNotBlank()
+
+    Column(modifier = modifier.fillMaxSize()) {
+        AppTopBar(
+            title = "Réglages",
+            subtitle = null,
+            isRefreshing = false,
+            isLoadingWithData = false,
+            onRefresh = null,
+        )
+
         Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(innerPadding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(WifiDims.Space4),
-            verticalArrangement = Arrangement.spacedBy(WifiDims.Space4)
+                .padding(
+                    start = WifiDims.Space4,
+                    top = WifiDims.Space2,
+                    end = WifiDims.Space4,
+                    bottom = WifiDims.FloatingNavBottomInset,
+                ),
+            verticalArrangement = Arrangement.spacedBy(WifiDims.Space4),
         ) {
             SettingsSection(title = "Compte administrateur") {
                 OutlinedTextField(
@@ -84,22 +102,29 @@ fun SettingsScreen(
                     onValueChange = viewModel::onUsernameChanged,
                     label = { Text("Nom d'utilisateur") },
                     singleLine = true,
+                    shape = RoundedCornerShape(WifiDims.RadiusMd),
                     leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Text,
-                        imeAction = ImeAction.Done
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (canSave) viewModel.save()
+                        },
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = WifiDims.FieldMin)
+                        .heightIn(min = WifiDims.FieldMin),
                 )
                 OutlinedButton(
                     onClick = viewModel::save,
-                    enabled = !state.isSaving && state.username.isNotBlank(),
+                    enabled = canSave,
+                    shape = RoundedCornerShape(WifiDims.RadiusMd),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = WifiDims.TouchMin)
-                        .testTag("settings_save_button")
+                        .testTag("settings_save_button"),
                 ) {
                     Text("Enregistrer")
                 }
@@ -107,82 +132,73 @@ fun SettingsScreen(
                     Text(
                         text = "Paramètres enregistrés.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = glass.signalGood,
                     )
                 }
                 Text(
-                    text = "Le mot de passe n'est pas conservé. Saisissez-le à chaque " +
-                        "connexion depuis l'écran de connexion.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "Le mot de passe n'est pas conservé. Saisissez-le à chaque connexion depuis l'écran de connexion.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(WifiDims.Space4),
-                    verticalArrangement = Arrangement.spacedBy(WifiDims.Space3)
+            SettingsSection(title = "Session") {
+                Text(
+                    text = "Se déconnecter fermera la session sur ce téléphone et effacera les données consultées de la mémoire locale.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = { confirmDisconnect = true },
+                    shape = RoundedCornerShape(WifiDims.RadiusMd),
+                    border = BorderStroke(WifiDims.BorderHairline, MaterialTheme.colorScheme.error.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = WifiDims.TouchMin)
+                        .testTag("settings_disconnect_button"),
                 ) {
-                    Text(
-                        text = "Session",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.error,
                     )
-                    Text(
-                        text = "Se déconnecter fermera la session sur ce téléphone. Les données consultées seront effacées de la mémoire.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    OutlinedButton(
-                        onClick = { confirmDisconnect = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = WifiDims.TouchMin)
-                            .testTag("settings_disconnect_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(WifiDims.Space2))
-                        Text("Se déconnecter", color = MaterialTheme.colorScheme.onErrorContainer)
-                    }
+                    Spacer(Modifier.width(WifiDims.Space2))
+                    Text("Se déconnecter")
                 }
             }
 
             SettingsSection(title = "Informations techniques") {
                 DetailRow("Type de routeur", routerDisplayName)
-                HorizontalDivider()
+                HorizontalDivider(color = glass.divider)
                 DetailRow("Version de l'application", appVersionName)
-                HorizontalDivider()
-                DetailRow("Mode de filtrage", "Lecture seule — aucune commande d'écriture")
+                HorizontalDivider(color = glass.divider)
+                DetailRow("Mode d'accès", "Lecture seule — local uniquement")
             }
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                )
+            GlassSurface(
+                tier = GlassTier.Standard,
+                shape = RoundedCornerShape(WifiDims.RadiusCard),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier.padding(WifiDims.Space4),
-                    horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2)
+                    horizontalArrangement = Arrangement.spacedBy(WifiDims.Space3),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
                         modifier = Modifier.size(WifiDims.IconBanner),
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "Le filtrage MAC Wi-Fi (commande 278) est refusé par ce " +
-                            "firmware (LIMITED_ACCESS). Le filtrage MAC du pare-feu " +
-                            "(commande 23) est distinct : il filtre le trafic et non " +
-                            "l'association Wi-Fi. Aucune de ces fonctions n'est exposée " +
-                            "comme fonctionnalité active.",
+                        text = "Le filtrage MAC Wi-Fi n'est pas pris en charge par ce firmware routeur. " +
+                            "Aucune action de filtrage ou de modification réseau n'est donc proposée dans l'application.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -192,20 +208,28 @@ fun SettingsScreen(
     if (confirmDisconnect) {
         AlertDialog(
             onDismissRequest = { confirmDisconnect = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Se déconnecter ?") },
-            text = { Text("La session sera fermée et les données affichées seront effacées de la mémoire. Vous devrez vous reconnecter pour consulter la liste des appareils.") },
+            text = {
+                Text(
+                    "La session sera fermée et les données affichées seront effacées de la mémoire. " +
+                        "Vous devrez vous reconnecter pour consulter la liste des appareils."
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
                         confirmDisconnect = false
                         viewModel.disconnect(onDisconnected)
                     },
-                    modifier = Modifier.testTag("settings_disconnect_confirm")
-                ) { Text("Se déconnecter") }
+                    modifier = Modifier.testTag("settings_disconnect_confirm"),
+                ) {
+                    Text("Se déconnecter", color = MaterialTheme.colorScheme.error)
+                }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDisconnect = false }) { Text("Annuler") }
-            }
+            },
         )
     }
 }
@@ -213,24 +237,26 @@ fun SettingsScreen(
 @Composable
 private fun SettingsSection(
     title: String,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface
-    )
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(WifiDims.Space4),
-            verticalArrangement = Arrangement.spacedBy(WifiDims.Space3),
-            content = { content() }
+    Column(verticalArrangement = Arrangement.spacedBy(WifiDims.Space2)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() },
         )
+        GlassSurface(
+            tier = GlassTier.Standard,
+            shape = RoundedCornerShape(WifiDims.RadiusCard),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(WifiDims.Space4),
+                verticalArrangement = Arrangement.spacedBy(WifiDims.Space3),
+                content = { content() },
+            )
+        }
     }
 }
 
@@ -238,8 +264,12 @@ private fun SettingsSection(
 @Composable
 private fun SettingsSectionPreview() {
     WifiAdminTheme(darkTheme = false, dynamicColor = false) {
-        SettingsSection(title = "Compte administrateur") {
-            Text("Aperçu — données de démonstration")
+        GlassBackdrop {
+            Column(Modifier.padding(WifiDims.Space4)) {
+                SettingsSection(title = "Compte administrateur") {
+                    Text("Aperçu — données de démonstration")
+                }
+            }
         }
     }
 }
@@ -248,8 +278,12 @@ private fun SettingsSectionPreview() {
 @Composable
 private fun SettingsDarkPreview() {
     WifiAdminTheme(darkTheme = true, dynamicColor = false) {
-        SettingsSection(title = "Compte administrateur") {
-            Text("Aperçu — données de démonstration")
+        GlassBackdrop {
+            Column(Modifier.padding(WifiDims.Space4)) {
+                SettingsSection(title = "Compte administrateur") {
+                    Text("Aperçu — données de démonstration")
+                }
+            }
         }
     }
 }

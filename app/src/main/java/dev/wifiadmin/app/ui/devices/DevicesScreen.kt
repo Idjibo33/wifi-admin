@@ -1,7 +1,6 @@
 package dev.wifiadmin.app.ui.devices
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,28 +20,29 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,29 +51,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.wifiadmin.app.data.LocalNetworkPermissionState
 import dev.wifiadmin.app.ui.components.AppTopBar
 import dev.wifiadmin.app.ui.components.CachedDataBanner
 import dev.wifiadmin.app.ui.components.DetailRow
 import dev.wifiadmin.app.ui.components.EmptyState
-import dev.wifiadmin.app.ui.components.ErrorState
-import dev.wifiadmin.app.ui.components.LoadingState
+import dev.wifiadmin.app.ui.components.GlassBackdrop
+import dev.wifiadmin.app.ui.components.GlassSurface
+import dev.wifiadmin.app.ui.components.GlassTier
+import dev.wifiadmin.app.ui.components.LAST_SEEN_EXPLANATION
 import dev.wifiadmin.app.ui.components.NEVER_SEEN_MESSAGE
 import dev.wifiadmin.app.ui.components.ScreenContent
 import dev.wifiadmin.app.ui.components.SectionHeader
 import dev.wifiadmin.app.ui.components.SignalBars
+import dev.wifiadmin.app.ui.components.StaleDataReason
+import dev.wifiadmin.app.ui.components.VpnNoticeCard
 import dev.wifiadmin.app.ui.components.badgeColor
 import dev.wifiadmin.app.ui.components.cachedBadgeColor
 import dev.wifiadmin.app.ui.components.cachedLabel
@@ -83,6 +91,7 @@ import dev.wifiadmin.app.ui.components.formatLastSeen
 import dev.wifiadmin.app.ui.components.formatSnapshotDate
 import dev.wifiadmin.app.ui.components.label
 import dev.wifiadmin.app.ui.components.signalQualityLabel
+import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 import dev.wifiadmin.app.ui.theme.WifiDims
 import dev.wifiadmin.router.DevicePresence
@@ -93,20 +102,14 @@ import dev.wifiadmin.router.WifiBand
 /**
  * The device list.
  *
- * The list can be narrowed with a free-text search and with a filter on the
- * band. Both are applied to the devices the router reported during the last
- * poll; the filtering is **purely local** and never triggers a read.
- *
- * Devices are grouped after filtering and sorting into Actifs / Filaires /
- * Vus précédemment, so the active device can be found in one glance. The
- * grouping preserves the sorted order inside each section.
+ * Filtering and sorting are purely local and never trigger a router read.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DevicesScreen(
     viewModel: DevicesViewModel,
     modifier: Modifier = Modifier,
-    localNetworkPermissionState: dev.wifiadmin.app.data.LocalNetworkPermissionState? = null,
+    localNetworkPermissionState: LocalNetworkPermissionState? = null,
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
     onOpenAppSettings: (() -> Unit)? = null,
     vpnPresent: Boolean = false,
@@ -122,52 +125,49 @@ fun DevicesScreen(
 
     val subtitle = devicesSubtitle(state)
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            AppTopBar(
-                title = "Appareils",
-                subtitle = subtitle,
-                isRefreshing = false,
-                isLoadingWithData = state.isLoading && state.devices.isNotEmpty(),
-                onRefresh = viewModel::refresh
-            )
-        }
-    ) { innerPadding ->
-        Box(
+    Column(modifier = modifier.fillMaxSize()) {
+        AppTopBar(
+            title = "Appareils",
+            subtitle = subtitle,
+            isRefreshing = false,
+            isLoadingWithData = state.isLoading && state.devices.isNotEmpty(),
+            onRefresh = viewModel::refresh,
+        )
+        ScreenContent(
+            isFirstLoad = state.isFirstLoad,
+            isFatalError = state.isFatalError,
+            onRetry = viewModel::refresh,
+            errorMessage = state.errorMessage,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+                .weight(1f)
+                .fillMaxWidth(),
         ) {
-            ScreenContent(
-                isFirstLoad = state.isFirstLoad,
-                isFatalError = state.isFatalError,
-                onRetry = viewModel::refresh,
-                errorMessage = state.errorMessage,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                DeviceList(
-                    state = state,
-                    onQueryChange = viewModel::setQuery,
-                    onFilterChange = viewModel::setFilter,
-                    onSortChange = viewModel::setSort,
-                    onDeviceClick = { selectedRow = it },
-                    onRenameClick = { renamingRow = it },
-                    localNetworkPermissionState = localNetworkPermissionState,
-                    onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
-                    onOpenAppSettings = onOpenAppSettings,
-                    vpnPresent = vpnPresent,
-                )
-            }
+            DeviceList(
+                state = state,
+                onQueryChange = viewModel::setQuery,
+                onFilterChange = viewModel::setFilter,
+                onSortChange = viewModel::setSort,
+                onDeviceClick = { selectedRow = it },
+                onRenameClick = { renamingRow = it },
+                localNetworkPermissionState = localNetworkPermissionState,
+                onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
+                onOpenAppSettings = onOpenAppSettings,
+                vpnPresent = vpnPresent,
+            )
         }
     }
 
-    val row = selectedRow
+    // Resolve the latest version of the selected row from state so removing or
+    // editing an alias refreshes the open detail sheet immediately.
+    val row = selectedRow?.let { current ->
+        state.rows.firstOrNull { it.key != null && it.key == current.key } ?: current
+    }
     if (row != null) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { selectedRow = null },
-            sheetState = sheetState
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             DeviceDetailSheet(
                 row = row,
@@ -179,7 +179,7 @@ fun DevicesScreen(
                 },
                 onRemoveName = {
                     row.key?.let { viewModel.clearDeviceName(it) }
-                }
+                },
             )
         }
     }
@@ -193,7 +193,7 @@ fun DevicesScreen(
             onConfirm = { name ->
                 renaming.key?.let { viewModel.renameDevice(it, name) }
                 renamingRow = null
-            }
+            },
         )
     }
 }
@@ -207,12 +207,9 @@ private fun devicesSubtitle(state: DevicesUiState): String? {
 }
 
 /**
- * The search field, the filters, the sort menu and the list of devices.
+ * The search field, filters, sort menu and grouped device list.
  *
- * It is **public** so the instrumented tests can render it with a
- * hand-built state: the rendering is then proven without a network and
- * without waiting. It exposes no way to reach a protected screen: it only
- * draws what it is given.
+ * Public so instrumented tests can render it with a hand-built state.
  */
 @Composable
 fun DeviceList(
@@ -223,7 +220,7 @@ fun DeviceList(
     onDeviceClick: (DeviceRow) -> Unit,
     onRenameClick: (DeviceRow) -> Unit,
     modifier: Modifier = Modifier,
-    localNetworkPermissionState: dev.wifiadmin.app.data.LocalNetworkPermissionState? = null,
+    localNetworkPermissionState: LocalNetworkPermissionState? = null,
     onRequestLocalNetworkPermission: (() -> Unit)? = null,
     onOpenAppSettings: (() -> Unit)? = null,
     vpnPresent: Boolean = false,
@@ -231,40 +228,43 @@ fun DeviceList(
     val rows = state.filteredRows
     val groups = groupRows(rows)
     val nowMillis = System.currentTimeMillis()
+    val hasActiveFilterOrQuery = state.query.isNotBlank() || state.filter != DeviceBandFilter.ALL
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = WifiDims.Space4)
+            .padding(horizontal = WifiDims.Space4),
     ) {
         if (state.hasStaleData) {
             state.staleDataReason?.let { reason ->
-                val isPermission = reason == dev.wifiadmin.app.ui.components.StaleDataReason.PERMISSION_DENIED
+                val isPermission = reason == StaleDataReason.PERMISSION_DENIED
                 CachedDataBanner(
                     capturedAtMillis = state.lastRefreshMillis,
                     reason = reason,
                     detail = state.errorMessage,
                     actions = if (isPermission) {
                         {
-                            androidx.compose.foundation.layout.Row(
-                                horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
-                            ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2)) {
                                 if (localNetworkPermissionState?.canAskAgain == true &&
                                     onRequestLocalNetworkPermission != null
                                 ) {
-                                    androidx.compose.material3.Button(
+                                    Button(
                                         onClick = onRequestLocalNetworkPermission,
-                                        modifier = Modifier.testTag("devices_permission_allow"),
+                                        modifier = Modifier
+                                            .heightIn(min = WifiDims.TouchMin)
+                                            .testTag("devices_permission_allow"),
                                     ) {
-                                        androidx.compose.material3.Text("Autoriser l'accès")
+                                        Text("Autoriser l'accès")
                                     }
                                 }
                                 if (onOpenAppSettings != null) {
-                                    androidx.compose.material3.TextButton(
+                                    TextButton(
                                         onClick = onOpenAppSettings,
-                                        modifier = Modifier.testTag("devices_permission_settings"),
+                                        modifier = Modifier
+                                            .heightIn(min = WifiDims.TouchMin)
+                                            .testTag("devices_permission_settings"),
                                     ) {
-                                        androidx.compose.material3.Text("Ouvrir les paramètres")
+                                        Text("Ouvrir les paramètres")
                                     }
                                 }
                             }
@@ -278,14 +278,12 @@ fun DeviceList(
         }
 
         if (vpnPresent && state.errorMessage != null &&
-            state.staleDataReason == dev.wifiadmin.app.ui.components.StaleDataReason.SYNC_FAILED
+            state.staleDataReason == StaleDataReason.SYNC_FAILED
         ) {
-            dev.wifiadmin.app.ui.components.InfoNoticeCard(
-                title = "VPN actif",
-                body = dev.wifiadmin.app.data.VPN_MAY_AFFECT_MESSAGE,
-                modifier = Modifier.fillMaxWidth().testTag("devices_vpn_hint"),
-                expanded = false,
-                onToggle = {},
+            VpnNoticeCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("devices_vpn_hint"),
             )
             Spacer(Modifier.height(WifiDims.Space2))
         }
@@ -297,6 +295,7 @@ fun DeviceList(
                 label = { Text("Rechercher un appareil") },
                 placeholder = { Text("Nom, adresse IP ou MAC") },
                 singleLine = true,
+                shape = RoundedCornerShape(WifiDims.RadiusMd),
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null)
                 },
@@ -306,52 +305,50 @@ fun DeviceList(
                             onClick = { onQueryChange("") },
                             modifier = Modifier
                                 .heightIn(min = WifiDims.TouchMin)
-                                .testTag("devices_clear_search")
+                                .testTag("devices_clear_search"),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Effacer la recherche"
+                                contentDescription = "Effacer la recherche",
                             )
                         }
                     }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("devices_search_field")
+                    .testTag("devices_search_field"),
             )
 
             Spacer(Modifier.height(WifiDims.Space2))
 
-            // Chips on one line, sort on the next: on a small phone the sort
-            // must never push the chips off-screen.
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = WifiDims.TouchMin),
                 horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
-                contentPadding = PaddingValues(end = WifiDims.Space2)
+                contentPadding = PaddingValues(end = WifiDims.Space2),
             ) {
                 items(DeviceBandFilter.entries) { filter ->
                     FilterChip(
                         selected = state.filter == filter,
                         onClick = { onFilterChange(filter) },
                         label = { Text(filter.label) },
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .heightIn(min = WifiDims.TouchMin)
-                            .testTag("filter_${filter.name}")
+                            .testTag("filter_${filter.name}"),
                     )
                 }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 SortMenu(sort = state.sort, onSortChange = onSortChange)
             }
         }
-
-        Spacer(Modifier.height(WifiDims.Space2))
 
         when {
             rows.isEmpty() -> {
@@ -366,14 +363,32 @@ fun DeviceList(
                             bandLabel = state.filter.label,
                         )
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    action = if (hasActiveFilterOrQuery) {
+                        {
+                            OutlinedButton(
+                                onClick = {
+                                    onQueryChange("")
+                                    onFilterChange(DeviceBandFilter.ALL)
+                                },
+                                modifier = Modifier.heightIn(min = WifiDims.TouchMin),
+                            ) {
+                                Text("Réinitialiser les filtres")
+                            }
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
 
             else -> LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(top = WifiDims.Space1, bottom = WifiDims.Space6),
-                verticalArrangement = Arrangement.spacedBy(WifiDims.Space2)
+                contentPadding = PaddingValues(
+                    top = WifiDims.Space1,
+                    bottom = WifiDims.FloatingNavBottomInset,
+                ),
+                verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
             ) {
                 groups.forEach { (section, sectionRows) ->
                     item(key = "header-${section.name}", contentType = "header") {
@@ -382,13 +397,13 @@ fun DeviceList(
                     items(
                         items = sectionRows,
                         key = { it.key ?: "pos:${it.device.ip}|${it.device.mac}" },
-                        contentType = { "device" }
+                        contentType = { "device" },
                     ) { row ->
                         DeviceCard(
                             row = row,
                             cached = state.isFromCache,
                             nowMillis = nowMillis,
-                            onClick = { onDeviceClick(row) }
+                            onClick = { onDeviceClick(row) },
                         )
                     }
                 }
@@ -397,18 +412,12 @@ fun DeviceList(
     }
 }
 
-/**
- * The menu that changes the order of the list.
- *
- * A menu and not a segmented control: the sort is a setting used
- * occasionally, and a menu shows the current criterion without being
- * opened.
- */
+/** Sort menu with proper sort icon. */
 @Composable
 private fun SortMenu(
     sort: DeviceSort,
     onSortChange: (DeviceSort) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -417,9 +426,9 @@ private fun SortMenu(
             onClick = { expanded = true },
             modifier = Modifier
                 .heightIn(min = WifiDims.TouchMin)
-                .testTag("devices_sort_button")
+                .testTag("devices_sort_button"),
         ) {
-            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(WifiDims.Space1))
             Text("Trier : ${sort.label}")
         }
@@ -427,7 +436,7 @@ private fun SortMenu(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.testTag("devices_sort_menu")
+            modifier = Modifier.testTag("devices_sort_menu"),
         ) {
             DeviceSort.entries.forEach { option ->
                 DropdownMenuItem(
@@ -439,57 +448,51 @@ private fun SortMenu(
                     leadingIcon = {
                         RadioButton(selected = option == sort, onClick = null)
                     },
-                    modifier = Modifier.testTag("devices_sort_option_${option.name}")
+                    modifier = Modifier.testTag("devices_sort_option_${option.name}"),
                 )
             }
         }
     }
 }
 
-/** One device in the list. */
+/** One device card in frosted glass. */
 @Composable
 private fun DeviceCard(
     row: DeviceRow,
     cached: Boolean,
     nowMillis: Long,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val device = row.device
     val rssi = row.rssiDbm
     val showSignal = rssi != null && device.presence == DevicePresence.ACTIVE
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
+    GlassSurface(
+        tier = GlassTier.Standard,
+        shape = RoundedCornerShape(WifiDims.RadiusCard),
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = WifiDims.Space4, vertical = WifiDims.CardPaddingV),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("device_card_${row.key.orEmpty()}"),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = row.displayName,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = if (row.hasCustomName) {
-                        FontWeight.SemiBold
-                    } else {
-                        FontWeight.Normal
-                    },
+                    fontWeight = if (row.hasCustomName) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 row.originalName?.let { original ->
@@ -498,7 +501,7 @@ private fun DeviceCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 
@@ -508,10 +511,10 @@ private fun DeviceCard(
                         append(" · ")
                         append(device.bands.label())
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 if (device.presence != DevicePresence.ACTIVE &&
@@ -528,7 +531,7 @@ private fun DeviceCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -539,21 +542,18 @@ private fun DeviceCard(
             if (showSignal) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     SignalBars(rssiDbm = rssi)
                     Text(
                         text = "$rssi dBm",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics {
-                            stateDescription = signalQualityLabel(rssi)
-                        }
                     )
                     Text(
                         text = signalQualityLabel(rssi),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Spacer(Modifier.width(WifiDims.Space2))
@@ -564,18 +564,12 @@ private fun DeviceCard(
     }
 }
 
-/**
- * A small coloured chip showing the presence of a device.
- *
- * The wording is read by a screen reader, not only by the eye: the label
- * carries a state description so the presence is not conveyed by colour
- * alone. The minimum height keeps the chip readable at large font scales.
- */
+/** High-contrast presence pill badge (>= 4.5:1 on white text). */
 @Composable
 private fun PresenceBadge(
     presence: DevicePresence,
     cached: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val text = if (cached) presence.cachedLabel() else presence.label()
     Surface(
@@ -585,32 +579,30 @@ private fun PresenceBadge(
                 stateDescription = text
             },
         shape = RoundedCornerShape(50),
-        color = if (cached) presence.cachedBadgeColor() else presence.badgeColor()
+        color = if (cached) presence.cachedBadgeColor() else presence.badgeColor(),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
             color = Color.White,
-            modifier = Modifier.padding(horizontal = WifiDims.BadgePaddingH, vertical = WifiDims.BadgePaddingV)
+            modifier = Modifier.padding(
+                horizontal = WifiDims.BadgePaddingH,
+                vertical = WifiDims.BadgePaddingV,
+            ),
         )
     }
 }
 
-/**
- * The rename dialog.
- *
- * The name is a **local** name: the router's name is never modified, and
- * the original stays visible in the list.
- */
+/** Local rename dialog (router name stays untouched). */
 @Composable
 fun RenameDeviceDialog(
     initialName: String?,
     originalName: String?,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    var value by remember { mutableStateOf(initialName.orEmpty()) }
+    var value by rememberSaveable(initialName) { mutableStateOf(initialName.orEmpty()) }
 
     val trimmed = value.trim()
     val canSave = trimmed.isNotEmpty() && trimmed != initialName?.trim()
@@ -618,6 +610,7 @@ fun RenameDeviceDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier.testTag("rename_dialog"),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text("Renommer l'appareil") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(WifiDims.Space3)) {
@@ -625,7 +618,7 @@ fun RenameDeviceDialog(
                     Text(
                         text = "Le nom du routeur reste inchangé : « $originalName ».",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 OutlinedTextField(
@@ -634,13 +627,19 @@ fun RenameDeviceDialog(
                     label = { Text("Nom personnalisé") },
                     placeholder = { Text("ex. Téléphone de Marie") },
                     singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                        imeAction = androidx.compose.ui.text.input.ImeAction.Done,
-                        autoCorrectEnabled = false
+                    shape = RoundedCornerShape(WifiDims.RadiusMd),
+                    keyboardOptions = KeyboardOptions(
+                        imeAction = ImeAction.Done,
+                        autoCorrectEnabled = false,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (canSave) onConfirm(trimmed)
+                        },
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("rename_dialog_field")
+                        .testTag("rename_dialog_field"),
                 )
             }
         },
@@ -648,7 +647,7 @@ fun RenameDeviceDialog(
             TextButton(
                 onClick = { onConfirm(trimmed) },
                 enabled = canSave,
-                modifier = Modifier.testTag("rename_dialog_confirm")
+                modifier = Modifier.testTag("rename_dialog_confirm"),
             ) {
                 Text("Enregistrer")
             }
@@ -656,23 +655,17 @@ fun RenameDeviceDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testTag("rename_dialog_dismiss")
+                modifier = Modifier.testTag("rename_dialog_dismiss"),
             ) {
                 Text("Annuler")
             }
-        }
+        },
     )
 }
 
-/** The longest name the dialog accepts. */
 private const val MAX_ALIAS_LENGTH = 64
 
-/**
- * The detail of one device.
- *
- * The fields the router did not report are simply left out: showing a dash
- * would suggest the router answered something it did not.
- */
+/** Device detail bottom sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeviceDetailSheet(
@@ -681,56 +674,55 @@ internal fun DeviceDetailSheet(
     capturedAtMillis: Long?,
     onRename: () -> Unit,
     onRemoveName: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val device = row.device
-    var detailsExpanded by remember { mutableStateOf(true) }
+    var detailsExpanded by rememberSaveable { mutableStateOf(true) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(max = 520.dp)
             .verticalScroll(rememberScrollState())
             .padding(start = WifiDims.Space6, end = WifiDims.Space6, bottom = WifiDims.Space8),
-        verticalArrangement = Arrangement.spacedBy(WifiDims.Space1)
+        verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
     ) {
-        // Identity card: the four identifying pieces, on a tonal surface.
-        Card(
+        // Identity card in tinted glass
+        GlassSurface(
+            tier = GlassTier.Tinted,
+            shape = RoundedCornerShape(WifiDims.RadiusCard),
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(WifiDims.Space4),
-                verticalArrangement = Arrangement.spacedBy(WifiDims.Space2)
+                verticalArrangement = Arrangement.spacedBy(WifiDims.Space2),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = row.displayName,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("device_detail_name")
+                            .testTag("device_detail_name"),
                     )
+                    Spacer(Modifier.width(WifiDims.Space2))
                     PresenceBadge(presence = device.presence, cached = cached)
                 }
                 if (row.originalName != null) {
                     Text(
                         text = "Nom du routeur : ${row.originalName}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.testTag("device_detail_original_name")
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("device_detail_original_name"),
                     )
                 } else if (device.name.isNotBlank()) {
                     Text(
                         text = "Nom du routeur : ${device.name}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.testTag("device_detail_original_name")
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("device_detail_original_name"),
                     )
                 }
                 Text(
@@ -742,37 +734,39 @@ internal fun DeviceDetailSheet(
                             append(" · $it dBm — ${signalQualityLabel(it)}")
                         }
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
 
-        Spacer(Modifier.height(WifiDims.Space2))
-
-        // Two actions up front: rename is the primary gesture, removing the
-        // alias is secondary but no longer at the bottom of the scroll.
-        Row(horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2)) {
+        // Primary actions (rename disabled if no canonical MAC key)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
+            modifier = Modifier.padding(top = WifiDims.Space1),
+        ) {
             FilledTonalButton(
                 onClick = onRename,
+                enabled = row.key != null,
+                shape = RoundedCornerShape(WifiDims.RadiusMd),
                 modifier = Modifier
                     .heightIn(min = WifiDims.TouchMin)
-                    .testTag("device_detail_rename_button")
+                    .testTag("device_detail_rename_button"),
             ) {
                 Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(WifiDims.Space2))
                 Text("Renommer")
             }
-            if (row.hasCustomName) {
+            if (row.hasCustomName && row.key != null) {
                 TextButton(
                     onClick = onRemoveName,
                     modifier = Modifier
                         .heightIn(min = WifiDims.TouchMin)
-                        .testTag("device_detail_remove_alias_button")
+                        .testTag("device_detail_remove_alias_button"),
                 ) {
                     Text(
                         text = "Retirer le surnom",
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
@@ -781,36 +775,39 @@ internal fun DeviceDetailSheet(
         Text(
             text = "Statut",
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(top = WifiDims.Space3)
+            modifier = Modifier
+                .padding(top = WifiDims.Space2)
+                .semantics { heading() },
         )
-        DetailRow(label = "État", value = if (cached) {
-            device.presence.cachedLabel()
-        } else {
-            device.presence.label()
-        }, modifier = Modifier.testTag("device_detail_state"))
-
+        DetailRow(
+            label = "État",
+            value = if (cached) device.presence.cachedLabel() else device.presence.label(),
+            modifier = Modifier.testTag("device_detail_state"),
+        )
         Text(
             text = device.presence.explanation(),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         if (cached) {
             Text(
                 text = formatSnapshotDate(capturedAtMillis)?.let { date ->
-                    "Données enregistrées le $date. Cet appareil n'est pas " +
-                        "nécessairement connecté maintenant."
-                } ?: "Données enregistrées. Cet appareil n'est pas " +
-                    "nécessairement connecté maintenant.",
+                    "Données enregistrées le $date. Cet appareil n'est pas nécessairement connecté maintenant."
+                } ?: "Données enregistrées. Cet appareil n'est pas nécessairement connecté maintenant.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+
+        HorizontalDivider(color = WifiAdminGlass.colors.divider)
 
         Text(
             text = "Chronologie",
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(top = WifiDims.Space3)
+            modifier = Modifier
+                .padding(top = WifiDims.Space1)
+                .semantics { heading() },
         )
         val lastSeen = row.lastSeenMillis
         DetailRow(
@@ -822,24 +819,33 @@ internal fun DeviceDetailSheet(
                 val relative = formatLastSeen(lastSeen, System.currentTimeMillis())
                 if (relative != null) "$relative — $date" else date
             },
-            modifier = Modifier.testTag("device_detail_last_seen")
+            modifier = Modifier.testTag("device_detail_last_seen"),
         )
-
         if (lastSeen != null) {
             Text(
-                text = dev.wifiadmin.app.ui.components.LAST_SEEN_EXPLANATION,
+                text = LAST_SEEN_EXPLANATION,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(color = WifiAdminGlass.colors.divider)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = "Détails techniques",
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).padding(top = WifiDims.Space3)
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
             )
-            TextButton(onClick = { detailsExpanded = !detailsExpanded }) {
+            TextButton(
+                onClick = { detailsExpanded = !detailsExpanded },
+                modifier = Modifier.heightIn(min = WifiDims.TouchMin),
+            ) {
                 Text(if (detailsExpanded) "Réduire" else "Voir tout")
             }
         }
@@ -862,7 +868,7 @@ internal fun DeviceDetailSheet(
                 device.signal?.rssiDbm?.let {
                     DetailRow(
                         label = "Signal",
-                        value = "$it dBm — ${signalQualityLabel(it)}"
+                        value = "$it dBm — ${signalQualityLabel(it)}",
                     )
                 }
 
@@ -890,7 +896,6 @@ internal fun DeviceDetailSheet(
 // Previews — fictional data, clearly labelled as demonstration.
 // ---------------------------------------------------------------------------
 
-/** Fictional sample devices, used only by the previews. */
 private val sampleDevices = listOf(
     RouterDevice(
         mac = "aa:bb:cc:dd:ee:01",
@@ -901,7 +906,7 @@ private val sampleDevices = listOf(
         interfaceName = "wl0",
         leaseExpiry = null,
         ipv6 = null,
-        presence = DevicePresence.ACTIVE
+        presence = DevicePresence.ACTIVE,
     ),
     RouterDevice(
         mac = "aa:bb:cc:dd:ee:02",
@@ -912,7 +917,7 @@ private val sampleDevices = listOf(
         interfaceName = "wl1",
         leaseExpiry = null,
         ipv6 = null,
-        presence = DevicePresence.ACTIVE
+        presence = DevicePresence.ACTIVE,
     ),
     RouterDevice(
         mac = "aa:bb:cc:dd:ee:03",
@@ -923,31 +928,33 @@ private val sampleDevices = listOf(
         interfaceName = "lan",
         leaseExpiry = null,
         ipv6 = null,
-        presence = DevicePresence.CABLED
-    )
+        presence = DevicePresence.CABLED,
+    ),
 )
 
 @Preview(showBackground = true, name = "Liste — clair")
 @Composable
 private fun DeviceListPreview() {
     WifiAdminTheme(darkTheme = false, dynamicColor = false) {
-        DeviceList(
-            state = DevicesUiState(
-                isLoading = false,
-                devices = sampleDevices,
-                query = "",
-                filter = DeviceBandFilter.ALL,
-                sort = DeviceSort.NAME,
-                lastRefreshMillis = null,
-                errorMessage = null
-            ),
-            onQueryChange = {},
-            onFilterChange = {},
-            onSortChange = {},
-            onDeviceClick = {},
-            onRenameClick = {},
-            modifier = Modifier.fillMaxSize()
-        )
+        GlassBackdrop {
+            DeviceList(
+                state = DevicesUiState(
+                    isLoading = false,
+                    devices = sampleDevices,
+                    query = "",
+                    filter = DeviceBandFilter.ALL,
+                    sort = DeviceSort.NAME,
+                    lastRefreshMillis = null,
+                    errorMessage = null,
+                ),
+                onQueryChange = {},
+                onFilterChange = {},
+                onSortChange = {},
+                onDeviceClick = {},
+                onRenameClick = {},
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
@@ -955,99 +962,24 @@ private fun DeviceListPreview() {
 @Composable
 private fun DeviceListDarkPreview() {
     WifiAdminTheme(darkTheme = true, dynamicColor = false) {
-        DeviceList(
-            state = DevicesUiState(
-                isLoading = false,
-                devices = sampleDevices,
-                query = "",
-                filter = DeviceBandFilter.ALL,
-                sort = DeviceSort.NAME,
-                lastRefreshMillis = null,
-                errorMessage = null
-            ),
-            onQueryChange = {},
-            onFilterChange = {},
-            onSortChange = {},
-            onDeviceClick = {},
-            onRenameClick = {},
-            modifier = Modifier.fillMaxSize()
-        )
-    }
-}
-
-@Preview(showBackground = true, fontScale = 1.3f, widthDp = 360)
-@Composable
-private fun DeviceListLargeFontPreview() {
-    WifiAdminTheme(darkTheme = false, dynamicColor = false) {
-        DeviceList(
-            state = DevicesUiState(
-                isLoading = false,
-                devices = sampleDevices,
-                query = "",
-                filter = DeviceBandFilter.ALL,
-                sort = DeviceSort.NAME,
-                lastRefreshMillis = 1_700_000_000_000L,
-                errorMessage = null,
-                isFromCache = true,
-                hasSnapshot = true
-            ),
-            onQueryChange = {},
-            onFilterChange = {},
-            onSortChange = {},
-            onDeviceClick = {},
-            onRenameClick = {},
-            modifier = Modifier.fillMaxSize()
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun DeviceListCachedPreview() {
-    WifiAdminTheme(darkTheme = false, dynamicColor = false) {
-        DeviceList(
-            state = DevicesUiState(
-                isLoading = false,
-                devices = sampleDevices,
-                query = "",
-                filter = DeviceBandFilter.ALL,
-                sort = DeviceSort.NAME,
-                lastRefreshMillis = 1_700_000_000_000L,
-                errorMessage = null,
-                isFromCache = true,
-                hasSnapshot = true
-            ),
-            onQueryChange = {},
-            onFilterChange = {},
-            onSortChange = {},
-            onDeviceClick = {},
-            onRenameClick = {},
-            modifier = Modifier.fillMaxSize()
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun DeviceDetailPreview() {
-    WifiAdminTheme(darkTheme = false, dynamicColor = false) {
-        DeviceDetailSheet(
-            row = DeviceRow(sampleDevices.first(), null),
-            cached = false,
-            capturedAtMillis = null,
-            onRename = {},
-            onRemoveName = {}
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun DeviceEmptyPreview() {
-    WifiAdminTheme(darkTheme = false, dynamicColor = false) {
-        EmptyState(
-            message = "Aucun appareil ne correspond à « poste ».",
-            modifier = Modifier.fillMaxSize()
-        )
+        GlassBackdrop {
+            DeviceList(
+                state = DevicesUiState(
+                    isLoading = false,
+                    devices = sampleDevices,
+                    query = "",
+                    filter = DeviceBandFilter.ALL,
+                    sort = DeviceSort.SIGNAL,
+                    lastRefreshMillis = null,
+                    errorMessage = null,
+                ),
+                onQueryChange = {},
+                onFilterChange = {},
+                onSortChange = {},
+                onDeviceClick = {},
+                onRenameClick = {},
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
