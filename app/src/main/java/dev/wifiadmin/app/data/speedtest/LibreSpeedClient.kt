@@ -239,6 +239,7 @@ class LibreSpeedClient(
         val phaseStart = System.nanoTime()
         val deadlineNanos = phaseStart + maxDurationMillis * 1_000_000L
         val body = object : RequestBody() {
+            override fun isOneShot(): Boolean = true
             override fun contentLength(): Long = -1  // chunked
             override fun contentType() = "application/octet-stream".toMediaType()
 

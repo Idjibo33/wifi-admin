@@ -21,12 +21,11 @@ seconde, produisant une fenêtre de mesure trop courte pour être fiable.
 `LibreSpeedClient.download(maxBytes)` faisait une seule requête `garbage.php`
 dimensionnée à `maxBytes` et lisait jusqu'à `maxBytes` ou EOF. Le débit était
 calculé sur la fenêtre post-warm-up. Comme `maxBytes` était toujours atteint
-(le serveur envoie exactement `ckSize` Mo), `isCapped()` retournait toujours
-`true`.
+(le serveur envoie exactement `ckSize` Mio), le résultat était toujours marqué `capped = true` (volume reçu ≥ `maxBytes`).
 
 De même, `upload(maxBytes)` envoyait exactement `maxBytes` octets. Le débit
-était calculé sur la durée totale de l'upload, qui incluait l'établissement
-de connexion.
+était calculé sur la durée totale de l'appel POST, établissement de connexion
+et réponse HTTP compris — comportement inchangé par la Mission 17.
 
 De plus, le repository imposait une durée globale de 30 s, mais le moteur
 transmettait `maxDurationMillis` à chacune des deux phases (Download et Upload).
@@ -63,13 +62,11 @@ le mécanisme normal de terminaison.
 
 ### Warm-up
 
-Les premiers 256 Kio sont exclus du calcul du débit (stabilisation TCP/TLS).
-Le chronomètre de mesure démarre après le warm-up. Si la durée expire pendant
-le warm-up, la mesure est marquée `incomplète`.
+Download uniquement : les 256 premiers Kio (262 144 octets) sont exclus du calcul du débit mais restent comptés dans le volume consommé et dans le plafond. La fenêtre de mesure démarre à la fin de la lecture (bloc ≤ 64 Kio) qui fait dépasser 256 Kio au compteur ; le débit vaut `(octets totaux − 256 Kio) / durée de cette fenêtre`. Si le Download reçoit 256 Kio ou moins, aucune exclusion n'est appliquée : le débit est calculé sur toute la phase (tous les octets, chronomètre depuis le début de la phase), sans statut « incomplet ». Seul un Download à 0 octet donne `SpeedTestFailure.Incomplete`. Upload : aucun warm-up ; le débit vaut `octets écrits / durée totale de l'appel POST` (connexion, envoi et réponse HTTP compris).
 
 ### Download (time-based)
 
-- Boucle de requêtes `garbage.php?ckSize=N` (N = min(20, restant/1Mo)).
+- Boucle de requêtes `garbage.php?ckSize=N` (`N = ⌈restant / 1 Mio⌉` borné entre 1 et 20).
 - Lecture en blocs de 64 Kio.
 - Vérification de la durée à chaque bloc : arrêt si `elapsed >= downloadBudget`.
 - Arrêt si `counted >= maxBytes` (plafond de sécurité).
@@ -79,17 +76,14 @@ le warm-up, la mesure est marquée `incomplète`.
 ### Upload (time-based)
 
 - Transfert chunked (`Content-Length = -1`) pour pouvoir arrêter à la durée.
-- Écriture en blocs de 64 Kio avec entropie fraîche par bloc.
+- Écriture en blocs de 64 Kio avec octets pseudo-aléatoires régénérés à chaque bloc (graine fixe `UPLOAD_SEED`, reproductible et incompressible).
 - Vérification de la durée à chaque bloc : arrêt si `elapsed >= uploadBudget`.
 - Arrêt si `written >= maxBytes` (plafond de sécurité).
 - Annulation vérifiée tous les 64 Kio.
 
 ### Statut `capped`
 
-`SpeedTestCalculator.isCapped(downloadBytes, uploadBytes, policy)` :
-- `true` si `downloadBytes >= maxDownloadBytes` ou `uploadBytes >= maxUploadBytes`
-  (le plafond de sécurité a été atteint avant la fin de la fenêtre).
-- `false` si la durée a expiré en premier (mesure complète sur la fenêtre).
+`LibreSpeedEngine` calcule `cappedDownload = downloadBytes >= maxDownloadBytes` et `cappedUpload = uploadBytes >= maxUploadBytes` ; le champ agrégé `SpeedTestResult.capped` vaut `cappedDownload || cappedUpload`. L'UI affiche « plafonné » par direction (`cappedDownload` / `cappedUpload`). `SpeedTestCalculator.isCapped(...)` existe avec la même règle, mais n'est utilisé que par les tests. Un plafond atteint en même temps que la deadline reste un plafond.
 
 Ne jamais forcer `capped = false` pour masquer un plafond réel.
 
@@ -99,9 +93,8 @@ Ne jamais forcer `capped = false` pour masquer un plafond réel.
   résultat stabilisé, débit affiché sans mention « plafonné ».
 - Plafond atteint (`VOLUME_CAP`) : « mesure limitée » avec explication (valeur
   minimale, pas débit maximal).
-- Réponse vide / EOF avant la deadline (`PREMATURE`) : résultat indicatif,
-  jamais « mesure stabilisée » — même si la fenêtre dépasse 1 s et que
-  `capped = false`.
+- Download terminé par EOF ou par une réponse HTTP 200 vide alors que des octets ont déjà été reçus et que le plafond n'est pas atteint (`PREMATURE`) : résultat indicatif, jamais « mesure stabilisée » — même si la fenêtre dépasse 1 s et que `cappedDownload = false`. Si aucun octet n'a été reçu sur toute la phase (première réponse vide), le test échoue en `SpeedTestFailure.Incomplete` (aucun résultat).
+- `empty.php` (ping GET et upload POST) : seul le statut HTTP 200 est vérifié ; le corps de réponse n'est ni lu ni contrôlé (vide par protocole). Tout autre statut donne `ServerUnavailable`. Un Upload qui n'a écrit aucun octet donne `Incomplete`.
 - Fenêtre trop courte (< 1 s) : avertissement « résultat indicatif » via
   `isTooShortToTrust()`.
 - Timeout : `SpeedTestFailure.Timeout`, aucune valeur fictive.

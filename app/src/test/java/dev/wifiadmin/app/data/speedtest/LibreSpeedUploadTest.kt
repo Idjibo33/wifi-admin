@@ -239,4 +239,40 @@ class LibreSpeedUploadTest {
             captures[0].copyOfRange(0, 65_536).contentEquals(captures[1].copyOfRange(0, 65_536)),
         )
     }
+
+    @Test fun `upload RequestBody is oneShot and is not retried on connection failure`() = runBlocking {
+        server.start()
+        val requestCount = AtomicLong(0)
+        var capturedIsOneShot: Boolean? = null
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requestCount.incrementAndGet()
+                return MockResponse().apply {
+                    socketPolicy = SocketPolicy.DISCONNECT_AFTER_REQUEST
+                }
+            }
+        }
+        val endpoint = SpeedTestEndpointValidator.parse(server.url("/").toString())!!
+        val inspectingHttp = OkHttpClient.Builder()
+            .callTimeout(10, TimeUnit.SECONDS)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .writeTimeout(5, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .addInterceptor { chain ->
+                val req = chain.request()
+                capturedIsOneShot = req.body?.isOneShot()
+                chain.proceed(req)
+            }
+            .build()
+        val client = LibreSpeedClient(inspectingHttp, endpoint)
+        try {
+            client.uploadStats(65_536L, 5_000L) { }
+            throw AssertionError("expected IOException on disconnect")
+        } catch (_: java.io.IOException) {
+            // Expected failure
+        }
+        assertEquals(true, capturedIsOneShot)
+        assertEquals("OkHttp ne doit pas rejouer un RequestBody one-shot", 1L, requestCount.get())
+    }
 }

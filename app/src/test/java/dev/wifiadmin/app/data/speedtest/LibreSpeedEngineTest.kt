@@ -482,4 +482,68 @@ class LibreSpeedEngineTest {
         assertNotNull(result.downloadMbps)
         assertNotNull(result.uploadMbps)
     }
+
+    @Test fun `user cancel during latency throws CancellationException not Timeout`() = runBlocking(Dispatchers.IO) {
+        server.start()
+        val probeSeen = java.util.concurrent.CountDownLatch(1)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                probeSeen.countDown()
+                Thread.sleep(3_000)
+                return MockResponse().setResponseCode(200).setBody("")
+            }
+        }
+        val policy = SpeedTestPolicy(
+            maxDownloadBytes = 1_000_000,
+            maxUploadBytes = 500_000,
+            maxDurationMillis = 10_000,
+            latencyProbes = 1,
+        )
+        val e = engine(policy)
+        val job = async(Dispatchers.IO) { e.run { } }
+        assertTrue(probeSeen.await(5, TimeUnit.SECONDS))
+        e.cancel()
+        try {
+            job.await()
+            throw AssertionError("expected CancellationException")
+        } catch (_: CancellationException) {
+            // Expected: user cancellation must not be mapped to Timeout
+        }
+    }
+
+    @Test fun `engine can run a new speedtest after a latency timeout`() = runBlocking(Dispatchers.IO) {
+        server.start()
+        val failFirst = java.util.concurrent.atomic.AtomicBoolean(true)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (failFirst.get()) {
+                    Thread.sleep(2_000)
+                    return MockResponse().setResponseCode(200).setBody("")
+                }
+                val path = request.path ?: ""
+                return if (path.startsWith("/garbage.php")) {
+                    MockResponse().setResponseCode(200).setBody(okio.Buffer().write(ByteArray(1_048_576)))
+                } else {
+                    MockResponse().setResponseCode(200).setBody("")
+                }
+            }
+        }
+        val policy = SpeedTestPolicy(
+            maxDownloadBytes = 256_000,
+            maxUploadBytes = 128_000,
+            maxDurationMillis = 10_000,
+            latencyProbes = 1,
+        )
+        val e = engine(policy)
+        try {
+            e.run { }
+            throw AssertionError("expected Timeout on first run")
+        } catch (ex: SpeedTestFailureException) {
+            assertEquals(SpeedTestFailure.Timeout, ex.failure)
+        }
+        failFirst.set(false)
+        val second = e.run { }
+        assertEquals(256_000L, second.downloadBytes)
+        assertEquals(128_000L, second.uploadBytes)
+    }
 }

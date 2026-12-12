@@ -139,8 +139,16 @@ class LibreSpeedEngine(
                     currentCoroutineContext().ensureActive()
                     try {
                         probes.add(client.pingMillis())
+                    } catch (e: CancellationException) {
+                        if (latencyTimedOut.get() && !cancelled) {
+                            throw SpeedTestFailureException(SpeedTestFailure.Timeout)
+                        }
+                        throw e
                     } catch (e: IOException) {
-                        if (latencyTimedOut.get()) throw SpeedTestFailureException(SpeedTestFailure.Timeout)
+                        if (latencyTimedOut.get() && !cancelled) {
+                            throw SpeedTestFailureException(SpeedTestFailure.Timeout)
+                        }
+                        if (cancelled) throw CancellationException("speed test cancelled", e)
                         throw SpeedTestFailureException(SpeedTestFailure.ServerUnavailable)
                     }
                 }
