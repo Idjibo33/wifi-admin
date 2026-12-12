@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.wifiadmin.app.data.RouterRepository
 import dev.wifiadmin.app.data.SettingsStorage
 import dev.wifiadmin.app.data.SettingsStore
+import dev.wifiadmin.app.data.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 /** The state of the settings screen. */
 data class SettingsUiState(
     val username: String = SettingsStore.DEFAULT_USERNAME,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val isSaving: Boolean = false,
     val savedConfirmation: Boolean = false
 )
@@ -39,10 +41,22 @@ class SettingsViewModel(
                 _state.update { it.copy(username = username) }
             }
         }
+        viewModelScope.launch {
+            settingsStore.themeMode.collect { mode ->
+                _state.update { it.copy(themeMode = mode) }
+            }
+        }
     }
 
     fun onUsernameChanged(username: String) {
         _state.update { it.copy(username = username, savedConfirmation = false) }
+    }
+
+    fun onThemeModeChanged(mode: ThemeMode) {
+        _state.update { it.copy(themeMode = mode) }
+        viewModelScope.launch {
+            settingsStore.saveThemeMode(mode)
+        }
     }
 
     /** Saves the administrator name. */

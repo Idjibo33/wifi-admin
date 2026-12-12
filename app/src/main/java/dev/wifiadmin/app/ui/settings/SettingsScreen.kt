@@ -19,15 +19,21 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.wifiadmin.app.data.ThemeMode
 import dev.wifiadmin.app.ui.components.AppTopBar
 import dev.wifiadmin.app.ui.components.DetailRow
 import dev.wifiadmin.app.ui.components.GlassBackdrop
@@ -60,6 +67,7 @@ import dev.wifiadmin.app.ui.theme.WifiDims
  * Only the administrator name is persisted. The password is never stored and
  * the router address is resolved from the current Wi-Fi gateway.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -98,6 +106,38 @@ fun SettingsScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(WifiDims.Space4),
         ) {
+            SettingsSection(title = "Apparence") {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    ThemeMode.entries.forEachIndexed { index, mode ->
+                        val icon = when (mode) {
+                            ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                            ThemeMode.LIGHT -> Icons.Default.LightMode
+                            ThemeMode.DARK -> Icons.Default.DarkMode
+                        }
+                        SegmentedButton(
+                            selected = state.themeMode == mode,
+                            onClick = { viewModel.onThemeModeChanged(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = ThemeMode.entries.size,
+                            ),
+                            icon = {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            modifier = Modifier
+                                .heightIn(min = WifiDims.TouchMin)
+                                .testTag("settings_theme_${mode.name}"),
+                        ) {
+                            Text(mode.label, maxLines = 1)
+                        }
+                    }
+                }
+            }
+
             SettingsSection(title = "Compte administrateur") {
                 OutlinedTextField(
                     value = state.username,
