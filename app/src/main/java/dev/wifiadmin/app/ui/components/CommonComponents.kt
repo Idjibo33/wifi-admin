@@ -51,6 +51,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiDims
 
@@ -396,13 +401,27 @@ fun AppTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     refreshContentDescription: String = "Actualiser",
+    hazeState: HazeState? = null,
 ) {
     val glass = WifiAdminGlass.colors
-    Column(modifier = modifier) {
+    val activeHaze = hazeState ?: LocalHazeState.current
+    val blurModifier = if (activeHaze != null) {
+        Modifier.hazeEffect(
+            state = activeHaze,
+            style = HazeStyle(
+                backgroundColor = glass.navBarFill,
+                tint = HazeTint(glass.navBarFill.copy(alpha = if (glass.isDark) 0.52f else 0.58f)),
+                blurRadius = 20.dp,
+            ),
+        )
+    } else {
+        Modifier
+    }
+    Column(modifier = modifier.then(blurModifier)) {
         TopAppBar(
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = glass.backdropTop,
-                scrolledContainerColor = glass.backdropTop,
+                containerColor = if (activeHaze != null) Color.Transparent else glass.navBarFill,
+                scrolledContainerColor = if (activeHaze != null) Color.Transparent else glass.navBarFill,
                 titleContentColor = MaterialTheme.colorScheme.onSurface,
                 actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                 navigationIconContentColor = MaterialTheme.colorScheme.onSurface,

@@ -41,6 +41,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiDims
 import dev.wifiadmin.app.ui.theme.WifiMotion
@@ -67,6 +70,7 @@ fun GlassFloatingNavBar(
     modifier: Modifier = Modifier,
 ) {
     val glass = WifiAdminGlass.colors
+    val hazeState = LocalHazeState.current
     val shape = RoundedCornerShape(WifiDims.RadiusNavPill)
     val fadeMs = rememberFadeMillis(WifiMotion.DurationShort)
     val borderStroke = remember(glass) {
@@ -74,6 +78,19 @@ fun GlassFloatingNavBar(
             WifiDims.BorderHairline,
             Brush.verticalGradient(listOf(glass.navBarBorderTop, glass.navBarBorderBottom))
         )
+    }
+
+    val blurModifier = if (hazeState != null) {
+        Modifier.hazeEffect(
+            state = hazeState,
+            style = HazeStyle(
+                backgroundColor = glass.navBarFill,
+                tint = HazeTint(glass.navBarFill.copy(alpha = if (glass.isDark) 0.55f else 0.62f)),
+                blurRadius = 20.dp,
+            ),
+        )
+    } else {
+        Modifier
     }
 
     Box(
@@ -86,10 +103,12 @@ fun GlassFloatingNavBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(shape)
+                .then(blurModifier)
                 .border(borderStroke, shape),
             shape = shape,
-            color = glass.navBarFill,
-            shadowElevation = if (glass.isDark) 8.dp else 10.dp,
+            color = if (hazeState != null) Color.Transparent else glass.navBarFill,
+            shadowElevation = 0.dp,
         ) {
             Row(
                 modifier = Modifier

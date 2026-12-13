@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,6 +82,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifiadmin.app.data.LocalNetworkPermissionState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import dev.wifiadmin.app.ui.components.AppTopBar
 import dev.wifiadmin.app.ui.components.CachedDataBanner
 import dev.wifiadmin.app.ui.components.DetailRow
@@ -139,23 +143,19 @@ fun DevicesScreen(
     }
 
     val subtitle = devicesSubtitle(state)
+    val topBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
+    val topBarHaze = remember { HazeState() }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        AppTopBar(
-            title = "Appareils",
-            subtitle = subtitle,
-            isRefreshing = false,
-            isLoadingWithData = state.isLoading && state.devices.isNotEmpty(),
-            onRefresh = viewModel::refresh,
-        )
+    Box(modifier = modifier.fillMaxSize()) {
         ScreenContent(
             isFirstLoad = state.isFirstLoad,
             isFatalError = state.isFatalError,
             onRetry = viewModel::refresh,
             errorMessage = state.errorMessage,
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxSize()
+                .hazeSource(topBarHaze)
+                .padding(top = topBarInset),
         ) {
             DeviceList(
                 state = state,
@@ -170,6 +170,15 @@ fun DevicesScreen(
                 vpnPresent = vpnPresent,
             )
         }
+        AppTopBar(
+            title = "Appareils",
+            subtitle = subtitle,
+            isRefreshing = false,
+            isLoadingWithData = state.isLoading && state.devices.isNotEmpty(),
+            onRefresh = viewModel::refresh,
+            hazeState = topBarHaze,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 
     // Resolve the latest version of the selected row from state so removing or

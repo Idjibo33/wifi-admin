@@ -9,15 +9,19 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifiadmin.app.data.LocalNetworkPermissionState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import dev.wifiadmin.app.ui.components.AppTopBar
 import dev.wifiadmin.app.ui.components.BandDistributionBar
 import dev.wifiadmin.app.ui.components.CachedDataBanner
@@ -95,23 +101,17 @@ fun DashboardScreen(
     }
 
     val subtitle = dashboardSubtitle(state)
+    val topBarHaze = androidx.compose.runtime.remember { HazeState() }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        AppTopBar(
-            title = "Accueil",
-            subtitle = subtitle,
-            isRefreshing = state.isRefreshing,
-            isLoadingWithData = state.isLoading && state.snapshot != null,
-            onRefresh = viewModel::refresh,
-        )
+    Box(modifier = modifier.fillMaxSize()) {
         ScreenContent(
             isFirstLoad = state.isFirstLoad,
             isFatalError = state.isFatalError,
             onRetry = viewModel::refresh,
             errorMessage = state.errorMessage,
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxSize()
+                .hazeSource(topBarHaze),
         ) {
             DashboardContent(
                 state = state,
@@ -122,6 +122,15 @@ fun DashboardScreen(
                 vpnPresent = vpnPresent,
             )
         }
+        AppTopBar(
+            title = "Accueil",
+            subtitle = subtitle,
+            isRefreshing = state.isRefreshing,
+            isLoadingWithData = state.isLoading && state.snapshot != null,
+            onRefresh = viewModel::refresh,
+            hazeState = topBarHaze,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 }
 
@@ -145,11 +154,13 @@ internal fun DashboardContent(
     val snapshot = state.snapshot
     val glass = WifiAdminGlass.colors
 
+    val topBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = WifiDims.Space4,
-            top = WifiDims.Space2,
+            top = topBarInset,
             end = WifiDims.Space4,
             bottom = WifiDims.FloatingNavBottomInset,
         ),

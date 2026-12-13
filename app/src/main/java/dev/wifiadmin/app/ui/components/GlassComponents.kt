@@ -22,10 +22,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +63,8 @@ import dev.wifiadmin.app.ui.theme.WifiMotion
  * Glass is used deliberately to establish visual hierarchy, never as
  * uniform decoration over every widget.
  */
+val LocalHazeState = compositionLocalOf<HazeState?> { null }
+
 enum class GlassTier {
     Standard,
     Elevated,
@@ -198,14 +204,16 @@ fun GlassSurface(
         Modifier
     }
 
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .then(backgroundModifier)
-            .border(borderStroke, shape)
-            .then(interactiveModifier),
-        content = content,
-    )
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Column(
+            modifier = modifier
+                .clip(shape)
+                .then(backgroundModifier)
+                .border(borderStroke, shape)
+                .then(interactiveModifier),
+            content = content,
+        )
+    }
 }
 
 /**
