@@ -192,6 +192,56 @@ class ZltRouterClient(
             read(cmd, extra)
         }
 
+    /**
+     * Reads a raw text response (e.g. `cmd 204` for ping/traceroute output files).
+     */
+    internal fun readRawOnly(cmd: Int, extra: Map<String, Any> = emptyMap()): String =
+        synchronized(lock) {
+            require(cmd in READ_ONLY_COMMANDS) {
+                "Command $cmd is not in the read-only allowlist"
+            }
+            ensureSession()
+            val body = JSONObject().apply {
+                put("cmd", cmd)
+                put("method", "GET")
+                put("sessionId", sessionId.orEmpty())
+                put("language", LANGUAGE)
+                for ((k, v) in extra) put(k, v)
+            }.toString()
+            try {
+                transport.post(endpoint, body, timeoutSeconds)
+            } catch (e: IOException) {
+                throw RouterNetworkException("Could not reach the router", e)
+            }
+        }
+
+    /**
+     * Sends a controlled write (`POST`) command from [WRITE_ALLOWLIST].
+     *
+     * Security invariant (NFR-016): a write command is **NEVER** retried on
+     * [IOException] or timeout, because the router may have already applied
+     * the mutation before the connection dropped.
+     */
+    internal fun writeCommand(
+        cmd: Int,
+        extra: Map<String, Any> = emptyMap(),
+        requireCsrfToken: Boolean = true,
+    ): JSONObject = synchronized(lock) {
+        require(cmd in WRITE_ALLOWLIST) {
+            "Command $cmd is not in the write allowlist"
+        }
+        ensureSession()
+
+        val payload = LinkedHashMap<String, Any>(extra)
+        if (requireCsrfToken) {
+            val tokenReply = send(CMD_WRITE_TOKEN, method = "GET", sessionId = sessionId.orEmpty())
+            payload["token"] = tokenReply.optString("token", "")
+        }
+
+        // Single attempt only — never retry a write on IOException (NFR-016).
+        send(cmd, method = "POST", sessionId = sessionId.orEmpty(), extra = payload)
+    }
+
     // ---- Internals ----
 
     private fun ensureSession() {
@@ -397,6 +447,7 @@ class ZltRouterClient(
 
         private const val CMD_LOGIN = 100
         private const val CMD_CHALLENGE = 232
+        private const val CMD_WRITE_TOKEN = 233
         private const val CMD_MAC_FILTER = 23
         private const val CMD_MAC_DEFAULT_FILTER = 30
         private const val CMD_DEFAULT_FILTER = 28
@@ -405,16 +456,37 @@ class ZltRouterClient(
          * Every command this client may send with `GET`, besides the
          * challenge token of the login.
          *
-         * 20 (apply) and 233 (write token) are deliberately absent: they are
-         * the two commands that make a write possible.
+         * 20 (apply) and 233 (write token) are deliberately absent from the
+         * read-only gate.
          */
         private val READ_ONLY_COMMANDS = setOf(
+            2,
+            18,
             CMD_MAC_FILTER,
             CMD_MAC_DEFAULT_FILTER,
             CMD_DEFAULT_FILTER,
+            113,
+            160,
+            161,
+            168,
+            204,
+            211,
             223,
             224,
             225,
+            401,
+            1018,
+        )
+
+        /**
+         * Controlled Phase 2 write allowlist: Wi-Fi 2.4/5 GHz (2, 211),
+         * Reboot (6), Ping/Traceroute (168).
+         */
+        private val WRITE_ALLOWLIST = setOf(
+            2,
+            6,
+            168,
+            211,
         )
 
         private val SESSION_EXPIRED_MESSAGES = setOf("NO_AUTH", "LOGIN_TIMEOUT")

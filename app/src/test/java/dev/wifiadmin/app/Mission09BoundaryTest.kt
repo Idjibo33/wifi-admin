@@ -197,12 +197,9 @@ class Mission09BoundaryTest {
 
     @Test
     fun `the application has no remote endpoint`() {
-        // Mission 12: manual links in SpeedTestPresentation are plain book-
-        // marks opened by the user in a browser (never called by the app).
         val offenders = appSources().filter { file ->
             val text = file.readText()
-            text.contains("https://") && !text.contains("schemas.android.com") &&
-                !file.path.endsWith("SpeedTestPresentation.kt")
+            text.contains("https://") && !text.contains("schemas.android.com")
         }
 
         assertTrue(

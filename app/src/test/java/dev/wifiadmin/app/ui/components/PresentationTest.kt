@@ -26,7 +26,7 @@ class PresentationTest {
             capturedAtMillis = CAPTURED_AT,
         )
 
-        val expectedDate = SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE)
+        val expectedDate = SimpleDateFormat("d MMM yyyy 'à' HH:mm", Locale.FRANCE)
             .format(Date(CAPTURED_AT))
         assertEquals(
             "Dernières données connues — actualisées le $expectedDate.",
@@ -137,8 +137,8 @@ class PresentationTest {
         val formatted = formatSnapshotDate(CAPTURED_AT)
 
         assertTrue(
-            "the date must be written as dd/MM/yyyy, was: $formatted",
-            formatted != null && formatted.matches(Regex("""\d{2}/\d{2}/\d{4} à \d{2}:\d{2}"""))
+            "the date must be written as French day month year and time, was: $formatted",
+            formatted != null && formatted.matches(Regex("""\d{1,2} [\p{L}.]+ \d{4} à \d{2}:\d{2}"""))
         )
     }
 

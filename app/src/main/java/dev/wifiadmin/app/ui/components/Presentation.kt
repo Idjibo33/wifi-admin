@@ -288,11 +288,11 @@ fun signalQualityLabel(rssiDbm: Int?): String = when {
  * banner.
  *
  * @param millis the epoch milliseconds, or null when unknown.
- * @return a French date and time such as `31/10/2026 à 14:32`, or null.
+ * @return a French date and time such as `31 oct. 2026 à 14:32`, or null.
  */
 fun formatSnapshotDate(millis: Long?): String? {
     if (millis == null) return null
-    val formatter = SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE)
+    val formatter = SimpleDateFormat("d MMM yyyy 'à' HH:mm", Locale.FRANCE)
     return formatter.format(Date(millis))
 }
 

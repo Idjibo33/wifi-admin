@@ -84,6 +84,12 @@ class SessionNavigationTest {
                 Route.Settings.path
             )
         )
+        assertTrue(
+            shouldLeaveProtectedScreen(
+                ConnectionState.SessionExpired,
+                Route.Diagnostics.path
+            )
+        )
     }
 
     @Test

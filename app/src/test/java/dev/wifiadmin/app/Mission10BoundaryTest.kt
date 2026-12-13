@@ -266,7 +266,7 @@ class Mission10BoundaryTest {
     @Test
     fun `the last observation never comes from the wifi framework`() {
         // SSID/BSSID stay forbidden; WifiInfo for link rate is allowed in
-        // the speedtest provider (no location permission needed).
+        // the diagnostics provider (no location permission needed).
         val forbidden = listOf(
             "getSSID",
             "getBSSID",
@@ -286,11 +286,9 @@ class Mission10BoundaryTest {
 
     @Test
     fun `the application has no remote endpoint`() {
-        // Mission 12 manual links (SpeedTestPresentation) are never called.
         val offenders = appSources().filter { file ->
             val text = file.readText()
-            text.contains("https://") && !text.contains("schemas.android.com") &&
-                !file.path.endsWith("SpeedTestPresentation.kt")
+            text.contains("https://") && !text.contains("schemas.android.com")
         }
 
         assertTrue(

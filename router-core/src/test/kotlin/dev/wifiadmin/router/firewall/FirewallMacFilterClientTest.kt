@@ -462,7 +462,7 @@ class FirewallMacFilterClientTest {
      */
     @Test
     fun `every command outside the read allowlist is rejected without any request`() {
-        val allowed = setOf(23, 28, 30, 223, 224, 225)
+        val allowed = setOf(2, 18, 23, 28, 30, 113, 160, 161, 168, 204, 211, 223, 224, 225, 401, 1018)
 
         for (cmd in 0..400) {
             if (cmd in allowed) continue

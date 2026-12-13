@@ -14,6 +14,7 @@ object WifiDims {
     val Space2 = 8.dp
     val Space3 = 12.dp
     val Space4 = 16.dp
+    val Space5 = 20.dp
     val Space6 = 24.dp
     val Space8 = 32.dp
 
@@ -30,8 +31,19 @@ object WifiDims {
     val IconLogin = 48.dp
 
     val CardPaddingH = 16.dp
-    val CardPaddingV = 12.dp
+    val CardPaddingV = 14.dp
     val BadgeMinH = 24.dp
     val BadgePaddingH = 10.dp
     val BadgePaddingV = 4.dp
+
+    // Glassmorphism radii & geometry
+    val RadiusSm = 12.dp
+    val RadiusMd = 16.dp
+    val RadiusCard = 20.dp
+    val RadiusHero = 24.dp
+    val RadiusNavPill = 28.dp
+    val BorderHairline = 1.dp
+
+    /** Bottom scroll reserve so scrollable lists clear the floating glass nav bar. */
+    val FloatingNavBottomInset = 108.dp
 }

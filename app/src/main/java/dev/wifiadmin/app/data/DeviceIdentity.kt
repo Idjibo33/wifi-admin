@@ -39,6 +39,26 @@ object DeviceIdentity {
     /** The name the router uses when the device has no host name. */
     const val UNKNOWN_DEVICE_NAME = "Unknown Device"
 
+    private val PLACEHOLDER_NAMES = setOf(
+        "*",
+        "-",
+        "--",
+        "?",
+        "unknown",
+        "unknown device",
+        "none",
+        "null",
+    )
+
+    /**
+     * Returns true when [raw] is empty or a known router placeholder
+     * (such as `"*"` or `"Unknown Device"`).
+     */
+    fun isPlaceholderName(raw: String?): Boolean {
+        val trimmed = raw?.trim().orEmpty()
+        return trimmed.isEmpty() || trimmed.lowercase(Locale.ROOT) in PLACEHOLDER_NAMES
+    }
+
     /**
      * The canonical form of a MAC address.
      *

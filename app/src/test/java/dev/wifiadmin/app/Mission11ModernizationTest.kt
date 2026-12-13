@@ -74,7 +74,10 @@ class Mission11ModernizationTest {
     fun `the last refresh wording includes the day`() {
         val formatted = formatLastRefresh(1_700_000_000_000L)
         assertNotNull(formatted)
-        assertTrue(formatted!!.matches(Regex("""\d{2}/\d{2}/\d{4} à \d{2}:\d{2}:\d{2}""")))
+        assertTrue(
+            "Expected French date with day, month, year and time, was: $formatted",
+            formatted!!.matches(Regex("""\d{1,2} [\p{L}.]+ \d{4} à \d{2}:\d{2}:\d{2}"""))
+        )
         assertTrue(formatLastRefresh(null) == null)
     }
 

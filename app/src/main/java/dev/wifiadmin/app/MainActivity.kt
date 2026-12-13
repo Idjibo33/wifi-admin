@@ -1,18 +1,21 @@
 package dev.wifiadmin.app
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifiadmin.app.data.ACCESS_LOCAL_NETWORK_PERMISSION
 import dev.wifiadmin.app.data.LocalNetworkPermissionStatus
+import dev.wifiadmin.app.data.ThemeMode
 import dev.wifiadmin.app.navigation.WifiAdminNavHost
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
 
@@ -59,7 +62,24 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            WifiAdminTheme {
+            val themeMode by app.container.settingsStore.themeMode
+                .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
+            val darkTheme = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            DisposableEffect(darkTheme) {
+                val style = if (darkTheme) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+
+            WifiAdminTheme(darkTheme = darkTheme) {
                 val permissionState by app.container.localNetworkPermissionGateway.state
                     .collectAsStateWithLifecycle()
 
@@ -93,9 +113,6 @@ class MainActivity : ComponentActivity() {
                 app.container.routerRepository.onLocalNetworkPermissionGranted()
             } else if (after.blocksLocalNetwork) {
                 app.container.routerRepository.onLocalNetworkPermissionRevoked()
-                // Annule aussi un benchmark en cours même sans session routeur
-                // ouverte (le repository seul ne notifie que session ouverte).
-                app.container.speedTestRepository.onLocalNetworkPermissionRevoked()
             }
         }
     }

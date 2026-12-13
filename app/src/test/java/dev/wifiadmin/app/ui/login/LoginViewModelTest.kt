@@ -227,6 +227,47 @@ class LoginViewModelTest {
         assertTrue(repository.state.value.isConnected)
     }
 
+    @Test
+    fun `loads the saved administrator username from preferences`() = runTest(dispatcher) {
+        val saved = kotlinx.coroutines.flow.MutableStateFlow("root")
+        val vm = LoginViewModel(
+            repository = testRepository(FakeAdapter()),
+            savedUsername = saved,
+        )
+        advanceUntilIdle()
+
+        assertEquals("root", vm.state.value.username)
+    }
+
+    @Test
+    fun `does not overwrite username after the user edits it`() = runTest(dispatcher) {
+        val saved = kotlinx.coroutines.flow.MutableStateFlow("root")
+        val vm = LoginViewModel(
+            repository = testRepository(FakeAdapter()),
+            savedUsername = saved,
+        )
+        advanceUntilIdle()
+        assertEquals("root", vm.state.value.username)
+
+        vm.onUsernameChanged("custom-admin")
+        saved.value = "other-saved"
+        advanceUntilIdle()
+
+        assertEquals("custom-admin", vm.state.value.username)
+    }
+
+    @Test
+    fun `ignores blank saved username and keeps default`() = runTest(dispatcher) {
+        val saved = kotlinx.coroutines.flow.MutableStateFlow("   ")
+        val vm = LoginViewModel(
+            repository = testRepository(FakeAdapter()),
+            savedUsername = saved,
+        )
+        advanceUntilIdle()
+
+        assertEquals("admin", vm.state.value.username)
+    }
+
     /** A repository whose session expired during a refresh. */
     private suspend fun expiredRepository(): RouterRepository {
         val adapter = object : RouterAdapter {
