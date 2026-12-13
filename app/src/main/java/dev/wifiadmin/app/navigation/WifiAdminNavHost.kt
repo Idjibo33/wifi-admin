@@ -10,12 +10,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.NetworkCheck
+import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -30,12 +33,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.wifiadmin.app.AppContainer
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import dev.wifiadmin.app.ui.components.GlassBackdrop
+import dev.wifiadmin.app.ui.components.LocalHazeState
 import dev.wifiadmin.app.ui.components.GlassFloatingNavBar
 import dev.wifiadmin.app.ui.components.GlassNavigationRail
 import dev.wifiadmin.app.ui.components.NavDestination
 import dev.wifiadmin.app.ui.components.rememberFadeMillis
 import dev.wifiadmin.app.ui.theme.WifiMotion
+import dev.wifiadmin.app.ui.admin.RouterAdminScreen
+import dev.wifiadmin.app.ui.admin.RouterAdminViewModel
 import dev.wifiadmin.app.ui.dashboard.DashboardScreen
 import dev.wifiadmin.app.ui.dashboard.DashboardViewModel
 import dev.wifiadmin.app.ui.devices.DevicesScreen
@@ -54,6 +62,7 @@ sealed class Route(val path: String) {
     data object Devices : Route("devices")
     data object Settings : Route("settings")
     data object Diagnostics : Route("diagnostics")
+    data object RouterAdmin : Route("router_admin")
 }
 
 private val MainDestinations = listOf(
@@ -70,10 +79,10 @@ private val MainDestinations = listOf(
         selectedIcon = Icons.Filled.Devices,
     ),
     NavDestination(
-        route = Route.Diagnostics.path,
-        label = "Diagnostic",
-        icon = Icons.Outlined.NetworkCheck,
-        selectedIcon = Icons.Filled.NetworkCheck,
+        route = Route.RouterAdmin.path,
+        label = "Routeur",
+        icon = Icons.Outlined.Router,
+        selectedIcon = Icons.Filled.Router,
     ),
     NavDestination(
         route = Route.Settings.path,
@@ -150,6 +159,9 @@ fun WifiAdminNavHost(
         container.networkMonitor.isVpnPresent()
     }
 
+    val hazeState = remember { HazeState() }
+
+    CompositionLocalProvider(LocalHazeState provides hazeState) {
     GlassBackdrop(modifier = modifier.fillMaxSize()) {
         Row(modifier = Modifier.fillMaxSize()) {
             if (showMainNav && isExpandedWidth) {
@@ -167,7 +179,9 @@ fun WifiAdminNavHost(
                 NavHost(
                     navController = navController,
                     startDestination = Route.Login.path,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(hazeState),
                     enterTransition = { fadeIn(tween(navEnterMs, easing = WifiMotion.DecelerateEasing)) },
                     exitTransition = { fadeOut(tween(navExitMs, easing = WifiMotion.ExitEasing)) },
                     popEnterTransition = { fadeIn(tween(navEnterMs, easing = WifiMotion.DecelerateEasing)) },
@@ -203,7 +217,7 @@ fun WifiAdminNavHost(
                         val viewModel: NetworkDiagnosticsViewModel = viewModel(factory = viewModelFactory)
                         NetworkDiagnosticsScreen(
                             viewModel = viewModel,
-                            onBack = null,
+                            onBack = { navController.popBackStack() },
                             localNetworkPermissionState = localNetworkPermissionState,
                             onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
                             onOpenAppSettings = onOpenAppSettings,
@@ -217,6 +231,13 @@ fun WifiAdminNavHost(
                             onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
                             onOpenAppSettings = onOpenAppSettings,
                             vpnPresent = vpnPresent,
+                        )
+                    }
+                    composable(Route.RouterAdmin.path) {
+                        val viewModel: RouterAdminViewModel = viewModel(factory = viewModelFactory)
+                        RouterAdminScreen(
+                            viewModel = viewModel,
+                            onOpenDiagnostics = { navController.navigate(Route.Diagnostics.path) },
                         )
                     }
                     composable(Route.Settings.path) {
@@ -244,5 +265,6 @@ fun WifiAdminNavHost(
                 }
             }
         }
+    }
     }
 }

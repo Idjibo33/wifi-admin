@@ -3,6 +3,7 @@ package dev.wifiadmin.app.navigation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import dev.wifiadmin.app.AppContainer
+import dev.wifiadmin.app.ui.admin.RouterAdminViewModel
 import dev.wifiadmin.app.ui.dashboard.DashboardViewModel
 import dev.wifiadmin.app.ui.devices.DevicesViewModel
 import dev.wifiadmin.app.ui.login.LoginViewModel
@@ -51,6 +52,12 @@ class WifiAdminViewModelFactory(
                 monitor = container.networkMonitor,
                 linkProvider = container.wifiLinkInfoProvider,
                 latencyProber = container.routerLatencyProber,
+            ) as T
+
+        modelClass.isAssignableFrom(RouterAdminViewModel::class.java) ->
+            RouterAdminViewModel(
+                gateway = container.routerAdminGateway,
+                clock = container.clock,
             ) as T
 
         else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")

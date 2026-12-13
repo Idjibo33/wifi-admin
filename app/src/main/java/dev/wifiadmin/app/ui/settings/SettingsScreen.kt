@@ -8,14 +8,18 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,6 +64,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.wifiadmin.app.data.ThemeMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import dev.wifiadmin.app.ui.components.AppTopBar
 import dev.wifiadmin.app.ui.components.DetailRow
 import dev.wifiadmin.app.ui.components.GlassBackdrop
@@ -92,25 +99,19 @@ fun SettingsScreen(
     val phoneName = rememberLocalPhoneName()
 
     val canSave = !state.isSaving && state.username.isNotBlank()
+    val topBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
+    val topBarHaze = androidx.compose.runtime.remember { HazeState() }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        AppTopBar(
-            title = "Réglages",
-            subtitle = null,
-            isRefreshing = false,
-            isLoadingWithData = false,
-            onRefresh = null,
-        )
-
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .hazeSource(topBarHaze)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(
                     start = WifiDims.Space4,
-                    top = WifiDims.Space2,
+                    top = topBarInset,
                     end = WifiDims.Space4,
                     bottom = WifiDims.FloatingNavBottomInset,
                 ),
@@ -237,9 +238,19 @@ fun SettingsScreen(
                 HorizontalDivider(color = glass.divider)
                 DetailRow("Version de l'application", appVersionName)
                 HorizontalDivider(color = glass.divider)
-                DetailRow("Mode d'accès", "Lecture seule — local uniquement")
+                DetailRow("Mode d'accès", "Local uniquement (contrôles encadrés)")
             }
         }
+
+        AppTopBar(
+            title = "Réglages",
+            subtitle = null,
+            isRefreshing = false,
+            isLoadingWithData = false,
+            onRefresh = null,
+            hazeState = topBarHaze,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
 
     if (confirmDisconnect) {

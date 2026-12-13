@@ -10,6 +10,8 @@ import dev.wifiadmin.app.data.NetworkMonitor
 import dev.wifiadmin.app.data.RefreshCoordinator
 import dev.wifiadmin.app.data.RefreshPolicy
 import dev.wifiadmin.app.data.RouterAddressResolver
+import dev.wifiadmin.app.data.RouterAdminGateway
+import dev.wifiadmin.app.data.ZltRouterAdapter
 import android.net.ConnectivityManager
 import dev.wifiadmin.app.data.RouterRepository
 import dev.wifiadmin.app.data.SettingsStore
@@ -122,7 +124,12 @@ class AppContainer(application: Application) {
     val applicationScope: CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val zltRouterAdapter: ZltRouterAdapter = ZltRouterAdapter()
+
+    val routerAdminGateway: RouterAdminGateway = zltRouterAdapter
+
     val routerRepository: RouterRepository = RouterRepository(
+        adapter = zltRouterAdapter,
         snapshotStore = snapshotStore,
         metadataStore = deviceMetadataStore,
         clock = clock,
