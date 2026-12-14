@@ -3,7 +3,23 @@
 Application Android native (Kotlin / Jetpack Compose) d'administration locale et de surveillance pour routeurs **ZLT** (validée sur **ZLT W304VA PRO / X17M**, firmware `6.07.0`), accompagnée d'une bibliothèque protocole JVM (`:router-core`) et d'un outil CLI de diagnostic en lecture seule (`:poc-cli`).
 
 > **Document produit de référence (PRD)** : [`docs/PRODUCT_REQUIREMENTS_DOCUMENT.md`](docs/PRODUCT_REQUIREMENTS_DOCUMENT.md)  
-> **Dossier de cadrage pour la future refonte UI/UX** : [`docs/APP_REDESIGN_HANDOFF.md`](docs/APP_REDESIGN_HANDOFF.md)
+> **PRD de parité TZLink** : [`docs/TZLINK_PARITY_PRD.md`](docs/TZLINK_PARITY_PRD.md)
+
+---
+
+## Aperçu
+
+### Écrans principaux
+
+| Accueil | Appareils | Routeur | Réglages |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/dashboard.png" alt="Accueil" width="200"/> | <img src="docs/screenshots/devices.png" alt="Appareils" width="200"/> | <img src="docs/screenshots/router.png" alt="Routeur" width="200"/> | <img src="docs/screenshots/settings.png" alt="Réglages" width="200"/> |
+
+### Détails, Diagnostic & Contrôles (Bottom Sheets / Modales)
+
+| Détails d'un appareil | Santé Wi-Fi (Diagnostic) | Édition Wi-Fi 2,4 / 5 GHz |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/device-detail-sheet.png" alt="Détails d'un appareil" width="200"/> | <img src="docs/screenshots/diagnostics.png" alt="Santé Wi-Fi" width="200"/> | <img src="docs/screenshots/wifi-edit-sheet.png" alt="Édition Wi-Fi" width="200"/> |
 
 ---
 
@@ -11,9 +27,9 @@ Application Android native (Kotlin / Jetpack Compose) d'administration locale et
 
 - **Authentification locale sécurisée** : détection automatique de la passerelle Wi-Fi, challenge-response `SHA-256` (`cmd 232` + `cmd 100`), gestion du verrouillage 180 s, mot de passe conservé uniquement en mémoire le temps de la connexion.
 - **Tableau de bord et liste des appareils** : fusion déterministe des baux DHCP (`cmd 223`) et associations Wi-Fi 2,4 GHz (`cmd 224`) et 5 GHz (`cmd 225`), recherche locale, filtrage par bande/filaire, tri persistant, renommage local par routeur et dernière observation.
+- **Administration du routeur (contrôles encadrés)** : télémétrie WAN / 4G-5G en temps réel, santé matérielle (CPU, température, RAM), édition Wi-Fi 2,4 GHz / 5 GHz (SSID / mot de passe avec garde anti-lockout), Ping intégré et redémarrage sécurisé avec confirmation.
 - **Résilience réseau & Android 17+** : polling unique coordonné (`30 s`, fraîcheur `25 s`, backoff), cache local sécurisé (`noBackupFilesDir`), détection des changements de réseau Wi-Fi et VPN, gestion native de la permission runtime `ACCESS_LOCAL_NETWORK` (API 37+).
 - **Diagnostic Wi-Fi & Santé du réseau local (100 % local)** : qualité en temps réel de la liaison Wi-Fi du téléphone (RSSI, bande `2,4/5/6 GHz`, norme `Wi-Fi 4/5/6/6E/7`, débits PHY Rx/Tx), mesure manuelle de la **latence locale (RTT TCP) vers le routeur** (5 sondes, médiane, min/max, jitter, routage Wi-Fi exclusif sans repli cellulaire, zéro serveur externe), détection VPN et bilan des appareils Wi-Fi à signal faible (`RSSI < -75 dBm`).
-- **Lecture seule stricte sur le routeur** : aucune commande d'écriture n'est envoyée par l'application Android.
 
 ---
 
@@ -24,9 +40,8 @@ wifi-admin-app/
 ├── router-core/     # Bibliothèque JVM pure : protocole ZLT, parsers, fusion appareils, diagnostics MAC
 ├── poc-cli/         # Outil CLI JVM de diagnostic lecture seule (console, json, diagnostic anonymisé)
 ├── app/             # Application Android Jetpack Compose (MVVM, repositories, diagnostics Wi-Fi, stores)
-├── infra/           # Banc LibreSpeed + Caddy local (Docker) pour validation Debug uniquement
 ├── tools/           # Faux routeurs Python et scénarios de validation hors ligne
-└── docs/            # PRD, architecture, protocole routeur, analyses firmware et rapports de missions
+└── docs/            # PRD, architecture, protocole routeur, analyses firmware et captures d'écran
 ```
 
 ---
@@ -87,9 +102,9 @@ python3 tools/fake_router_expiry_scenarios.py
 | Document | Contenu |
 |---|---|
 | [`docs/PRODUCT_REQUIREMENTS_DOCUMENT.md`](docs/PRODUCT_REQUIREMENTS_DOCUMENT.md) | Spécification produit complète (PRD), exigences `FR`/`NFR` et matrice de traçabilité |
-| [`docs/APP_REDESIGN_HANDOFF.md`](docs/APP_REDESIGN_HANDOFF.md) | Inventaire UI/UX actuel et cadrage de la future refonte |
+| [`docs/TZLINK_PARITY_PRD.md`](docs/TZLINK_PARITY_PRD.md) | PRD de parité TZLink et contrôles encadrés du routeur |
 | [`docs/ANDROID_ARCHITECTURE.md`](docs/ANDROID_ARCHITECTURE.md) | Architecture Android détaillée |
 | [`docs/ANDROID_BUILD.md`](docs/ANDROID_BUILD.md) | Guide de build Android |
 | [`docs/ROUTER_PROTOCOL.md`](docs/ROUTER_PROTOCOL.md) | Protocole JSON/HTTP du routeur ZLT |
-| [`docs/SPEEDTEST_MISSIONS_16_18_TECHNICAL_REVIEW.md`](docs/SPEEDTEST_MISSIONS_16_18_TECHNICAL_REVIEW.md) | Bilan technique et métrologique du module SpeedTest (Missions 16–18) |
-| [`docs/MISSION_18_LIBRESPEED_FIELD_VALIDATION_REPORT.md`](docs/MISSION_18_LIBRESPEED_FIELD_VALIDATION_REPORT.md) | Rapport de validation terrain Pixel 7 Pro / LibreSpeed 6.3.1 |
+| [`docs/MAC_FILTER_ANALYSIS.md`](docs/MAC_FILTER_ANALYSIS.md) | Analyse du filtrage MAC Wi-Fi (`cmd 278`) |
+| [`docs/FIREWALL_ANALYSIS.md`](docs/FIREWALL_ANALYSIS.md) | Analyse du pare-feu et filtrage MAC (`cmd 23`/`30`) |
