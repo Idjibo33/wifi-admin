@@ -15,125 +15,162 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import dev.wifiadmin.app.R
+
+val PlusJakartaSans = FontFamily(
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
+)
+
+val JetBrainsMono = FontFamily(
+    Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+    Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold),
+)
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF00629B),
+    primary = Color(0xFF007A8C),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD1E9FF),
-    onPrimaryContainer = Color(0xFF00243D),
-    secondary = Color(0xFF455A70),
+    primaryContainer = Color(0xFFCFF4F8),
+    onPrimaryContainer = Color(0xFF00272E),
+    secondary = Color(0xFF475569),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCE9F7),
-    onSecondaryContainer = Color(0xFF0F2234),
-    tertiary = Color(0xFF5B4F8A),
+    secondaryContainer = Color(0xFFE2E8F0),
+    onSecondaryContainer = Color(0xFF0F172A),
+    tertiary = Color(0xFF0F766E),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFECE6FF),
-    onTertiaryContainer = Color(0xFF1F1642),
+    tertiaryContainer = Color(0xFFCCFBF1),
+    onTertiaryContainer = Color(0xFF042F2E),
     error = Color(0xFFBA1A1A),
     onError = Color.White,
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF4F8FD),
-    onBackground = Color(0xFF0F1B2B),
-    surface = Color(0xFFF4F8FD),
-    onSurface = Color(0xFF0F1B2B),
-    surfaceVariant = Color(0xFFDCE6F2),
-    onSurfaceVariant = Color(0xFF44566C),
-    outline = Color(0xFF6B7D92),
-    outlineVariant = Color(0xFFC3D1E0),
+    background = Color(0xFFF4F7F9),
+    onBackground = Color(0xFF0F172A),
+    surface = Color(0xFFF4F7F9),
+    onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFE2E8F0),
+    onSurfaceVariant = Color(0xFF475569),
+    outline = Color(0xFF64748B),
+    outlineVariant = Color(0xFFCBD5E1),
     // Material 3 surface containers expressed as real roles.
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF1F6FC),
-    surfaceContainer = Color(0xFFE8F1FA),
-    surfaceContainerHigh = Color(0xFFDCE8F5),
-    surfaceContainerHighest = Color(0xFFCFE0F0),
+    surfaceContainerLow = Color(0xFFF1F5F9),
+    surfaceContainer = Color(0xFFE8EFF4),
+    surfaceContainerHigh = Color(0xFFDCE6EE),
+    surfaceContainerHighest = Color(0xFFCFDCE6),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF64B5FF),
-    onPrimary = Color(0xFF002F4F),
-    primaryContainer = Color(0xFF0F3A68),
-    onPrimaryContainer = Color(0xFFD6EAFF),
-    secondary = Color(0xFFAEC5DE),
-    onSecondary = Color(0xFF1A2E42),
-    secondaryContainer = Color(0xFF1E324B),
-    onSecondaryContainer = Color(0xFFD8E7F7),
-    tertiary = Color(0xFFC8BEFF),
-    onTertiary = Color(0xFF2D2258),
-    tertiaryContainer = Color(0xFF2D2754),
-    onTertiaryContainer = Color(0xFFE8E2FF),
+    primary = Color(0xFF2DD4BF),
+    onPrimary = Color(0xFF042F2E),
+    primaryContainer = Color(0xFF0D4A52),
+    onPrimaryContainer = Color(0xFFCCFBF1),
+    secondary = Color(0xFF94A3B8),
+    onSecondary = Color(0xFF0F172A),
+    secondaryContainer = Color(0xFF1E293B),
+    onSecondaryContainer = Color(0xFFE2E8F0),
+    tertiary = Color(0xFF38BDF8),
+    onTertiary = Color(0xFF082F49),
+    tertiaryContainer = Color(0xFF0C4A6E),
+    onTertiaryContainer = Color(0xFFE0F2FE),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF5C151B),
     onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF091220),
-    onBackground = Color(0xFFE9F0F8),
-    surface = Color(0xFF091220),
-    onSurface = Color(0xFFE9F0F8),
-    surfaceVariant = Color(0xFF24344B),
-    onSurfaceVariant = Color(0xFFA9BAD0),
-    outline = Color(0xFF6E829C),
-    outlineVariant = Color(0xFF2A3D58),
+    background = Color(0xFF080D14),
+    onBackground = Color(0xFFF1F5F9),
+    surface = Color(0xFF080D14),
+    onSurface = Color(0xFFF1F5F9),
+    surfaceVariant = Color(0xFF1E293B),
+    onSurfaceVariant = Color(0xFF94A3B8),
+    outline = Color(0xFF64748B),
+    outlineVariant = Color(0xFF334155),
     // Material 3 surface containers expressed as real roles.
-    surfaceContainerLowest = Color(0xFF060D18),
-    surfaceContainerLow = Color(0xFF0D1829),
-    surfaceContainer = Color(0xFF122036),
-    surfaceContainerHigh = Color(0xFF182A45),
-    surfaceContainerHighest = Color(0xFF1F3556),
+    surfaceContainerLowest = Color(0xFF060A10),
+    surfaceContainerLow = Color(0xFF0D1520),
+    surfaceContainer = Color(0xFF111D2B),
+    surfaceContainerHigh = Color(0xFF182738),
+    surfaceContainerHighest = Color(0xFF1F3247),
 )
 
 private val AppTypography = Typography(
     displayLarge = TextStyle(
+        fontFamily = PlusJakartaSans,
         fontSize = 36.sp,
         lineHeight = 44.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-0.5).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineMedium = TextStyle(
+        fontFamily = PlusJakartaSans,
         fontSize = 28.sp,
         lineHeight = 36.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         letterSpacing = (-0.25).sp,
         fontFeatureSettings = "tnum"
     ),
     headlineSmall = TextStyle(
+        fontFamily = PlusJakartaSans,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         fontWeight = FontWeight.SemiBold,
         fontFeatureSettings = "tnum"
     ),
     titleLarge = TextStyle(
+        fontFamily = PlusJakartaSans,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         fontWeight = FontWeight.SemiBold
     ),
     titleMedium = TextStyle(
+        fontFamily = PlusJakartaSans,
         fontSize = 16.sp,
         lineHeight = 24.sp,
         fontWeight = FontWeight.SemiBold
     ),
     titleSmall = TextStyle(
+        fontFamily = PlusJakartaSans,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.SemiBold
     ),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    bodyLarge = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontSize = 16.sp,
+        lineHeight = 24.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    bodySmall = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
     labelLarge = TextStyle(
+        fontFamily = PlusJakartaSans,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.Medium
     ),
     labelMedium = TextStyle(
+        fontFamily = PlusJakartaSans,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Medium
     ),
     labelSmall = TextStyle(
+        fontFamily = PlusJakartaSans,
         fontSize = 11.sp,
         lineHeight = 16.sp,
         fontWeight = FontWeight.Medium
