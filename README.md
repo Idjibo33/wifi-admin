@@ -9,9 +9,17 @@ Application Android native (Kotlin / Jetpack Compose) d'administration locale et
 
 ## Aperçu
 
+### Écrans principaux
+
 | Accueil | Appareils | Routeur | Réglages |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screenshots/dashboard.png" alt="Accueil" width="200"/> | <img src="docs/screenshots/devices.png" alt="Appareils" width="200"/> | <img src="docs/screenshots/router.png" alt="Routeur" width="200"/> | <img src="docs/screenshots/settings.png" alt="Réglages" width="200"/> |
+
+### Détails, Diagnostic & Contrôles (Bottom Sheets / Modales)
+
+| Détails d'un appareil | Santé Wi-Fi (Diagnostic) | Édition Wi-Fi 2,4 / 5 GHz |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/device-detail-sheet.png" alt="Détails d'un appareil" width="200"/> | <img src="docs/screenshots/diagnostics.png" alt="Santé Wi-Fi" width="200"/> | <img src="docs/screenshots/wifi-edit-sheet.png" alt="Édition Wi-Fi" width="200"/> |
 
 ---
 
