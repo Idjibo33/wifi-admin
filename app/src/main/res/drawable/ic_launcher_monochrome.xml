@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Monochrome shield outline -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M54,27L76,35.5C77.8,36.2 79,37.9 79,39.8V55.2C79,67.6 68.4,77.1 55.6,81.4C54.6,81.7 53.4,81.7 52.4,81.4C39.6,77.1 29,67.6 29,55.2V39.8C29,37.9 30.2,36.2 32,35.5L54,27Z" />
+
+    <!-- Outer Wi-Fi signal arc -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.0"
+        android:strokeLineCap="round"
+        android:pathData="M39,49.5C43.1,45.6 48.3,43.5 54,43.5C59.7,43.5 64.9,45.6 69,49.5" />
+
+    <!-- Inner Wi-Fi signal arc -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.0"
+        android:strokeLineCap="round"
+        android:pathData="M44.5,56.5C47.1,54.1 50.4,52.8 54,52.8C57.6,52.8 60.9,54.1 63.5,56.5" />
+
+    <!-- Core gateway node -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,65.5m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+</vector>
