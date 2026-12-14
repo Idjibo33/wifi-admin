@@ -32,9 +32,8 @@ wifi-admin-app/
 ├── router-core/     # Bibliothèque JVM pure : protocole ZLT, parsers, fusion appareils, diagnostics MAC
 ├── poc-cli/         # Outil CLI JVM de diagnostic lecture seule (console, json, diagnostic anonymisé)
 ├── app/             # Application Android Jetpack Compose (MVVM, repositories, diagnostics Wi-Fi, stores)
-├── infra/           # Banc LibreSpeed + Caddy local (Docker) pour validation Debug uniquement
 ├── tools/           # Faux routeurs Python et scénarios de validation hors ligne
-└── docs/            # PRD, architecture, protocole routeur, analyses firmware et rapports de missions
+└── docs/            # PRD, architecture, protocole routeur, analyses firmware et captures d'écran
 ```
 
 ---
@@ -95,9 +94,9 @@ python3 tools/fake_router_expiry_scenarios.py
 | Document | Contenu |
 |---|---|
 | [`docs/PRODUCT_REQUIREMENTS_DOCUMENT.md`](docs/PRODUCT_REQUIREMENTS_DOCUMENT.md) | Spécification produit complète (PRD), exigences `FR`/`NFR` et matrice de traçabilité |
-| [`docs/APP_REDESIGN_HANDOFF.md`](docs/APP_REDESIGN_HANDOFF.md) | Inventaire UI/UX actuel et cadrage de la future refonte |
+| [`docs/TZLINK_PARITY_PRD.md`](docs/TZLINK_PARITY_PRD.md) | PRD de parité TZLink et contrôles encadrés du routeur |
 | [`docs/ANDROID_ARCHITECTURE.md`](docs/ANDROID_ARCHITECTURE.md) | Architecture Android détaillée |
 | [`docs/ANDROID_BUILD.md`](docs/ANDROID_BUILD.md) | Guide de build Android |
 | [`docs/ROUTER_PROTOCOL.md`](docs/ROUTER_PROTOCOL.md) | Protocole JSON/HTTP du routeur ZLT |
-| [`docs/SPEEDTEST_MISSIONS_16_18_TECHNICAL_REVIEW.md`](docs/SPEEDTEST_MISSIONS_16_18_TECHNICAL_REVIEW.md) | Bilan technique et métrologique du module SpeedTest (Missions 16–18) |
-| [`docs/MISSION_18_LIBRESPEED_FIELD_VALIDATION_REPORT.md`](docs/MISSION_18_LIBRESPEED_FIELD_VALIDATION_REPORT.md) | Rapport de validation terrain Pixel 7 Pro / LibreSpeed 6.3.1 |
+| [`docs/MAC_FILTER_ANALYSIS.md`](docs/MAC_FILTER_ANALYSIS.md) | Analyse du filtrage MAC Wi-Fi (`cmd 278`) |
+| [`docs/FIREWALL_ANALYSIS.md`](docs/FIREWALL_ANALYSIS.md) | Analyse du pare-feu et filtrage MAC (`cmd 23`/`30`) |
