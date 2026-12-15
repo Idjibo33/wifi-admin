@@ -34,6 +34,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
@@ -61,13 +62,27 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.compose.material.icons.extended)
+    implementation(libs.haze)
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.okhttp)
 
     debugImplementation(libs.compose.ui.tooling)
+
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4:1.10.4")
+    androidTestImplementation("androidx.compose.ui:ui-test-android:1.10.4")
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    androidTestImplementation("androidx.test.espresso:espresso-idling-resource:3.7.0")
+    androidTestImplementation("androidx.navigation:navigation-testing:2.9.0")
+    // `ui-test-manifest` declares `androidx.activity.ComponentActivity`, the
+    // activity the Compose test rule launches. It must be merged into the
+    // **target** APK manifest (the app under test), hence debugImplementation.
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.10.4")
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.org.json)
+    testImplementation(libs.mockwebserver)
 }

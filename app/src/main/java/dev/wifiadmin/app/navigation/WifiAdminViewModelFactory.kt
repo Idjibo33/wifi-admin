@@ -3,10 +3,12 @@ package dev.wifiadmin.app.navigation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import dev.wifiadmin.app.AppContainer
+import dev.wifiadmin.app.ui.admin.RouterAdminViewModel
 import dev.wifiadmin.app.ui.dashboard.DashboardViewModel
 import dev.wifiadmin.app.ui.devices.DevicesViewModel
 import dev.wifiadmin.app.ui.login.LoginViewModel
 import dev.wifiadmin.app.ui.settings.SettingsViewModel
+import dev.wifiadmin.app.ui.diagnostics.NetworkDiagnosticsViewModel
 
 /**
  * Creates the ViewModels of the app.
@@ -23,18 +25,40 @@ class WifiAdminViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T = when {
         modelClass.isAssignableFrom(LoginViewModel::class.java) ->
             LoginViewModel(
-                container.routerRepository,
-                container.routerAddressResolver
+                repository = container.routerRepository,
+                addressResolver = container.routerAddressResolver,
+                savedUsername = container.settingsStore.username,
             ) as T
 
         modelClass.isAssignableFrom(DashboardViewModel::class.java) ->
-            DashboardViewModel(container.routerRepository) as T
+            DashboardViewModel(
+                container.routerRepository,
+                container.refreshCoordinator,
+            ) as T
 
         modelClass.isAssignableFrom(DevicesViewModel::class.java) ->
-            DevicesViewModel(container.routerRepository) as T
+            DevicesViewModel(
+                container.routerRepository,
+                container.refreshCoordinator,
+                container.deviceListPreferences,
+            ) as T
 
         modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
             SettingsViewModel(container.routerRepository, container.settingsStore) as T
+
+        modelClass.isAssignableFrom(NetworkDiagnosticsViewModel::class.java) ->
+            NetworkDiagnosticsViewModel(
+                repository = container.routerRepository,
+                monitor = container.networkMonitor,
+                linkProvider = container.wifiLinkInfoProvider,
+                latencyProber = container.routerLatencyProber,
+            ) as T
+
+        modelClass.isAssignableFrom(RouterAdminViewModel::class.java) ->
+            RouterAdminViewModel(
+                gateway = container.routerAdminGateway,
+                clock = container.clock,
+            ) as T
 
         else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
     }

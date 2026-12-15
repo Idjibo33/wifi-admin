@@ -48,9 +48,25 @@ sealed class RouterUnavailableException(
     class Unreachable(cause: Throwable? = null) :
         RouterUnavailableException("The router is not reachable", cause)
 
-    /** The credentials were refused, or the session expired. */
+    /** The router answered too late. A timeout is not a session expiry. */
+    class Timeout(cause: Throwable? = null) :
+        RouterUnavailableException("The router did not answer in time", cause)
+
+    /** The credentials were refused by a **connection attempt**. */
     class AuthenticationFailed(cause: Throwable? = null) :
         RouterUnavailableException("The router refused the credentials", cause)
+
+    /**
+     * A session that was already open could not be renewed.
+     *
+     * This is **not** a wrong password: a refresh never carries a password.
+     * The user has to sign in again.
+     */
+    class SessionExpired(cause: Throwable? = null) :
+        RouterUnavailableException("The session expired and could not be renewed", cause)
+
+    /** A read was asked for while no session was open. Not an expiry. */
+    class NotConnected : RouterUnavailableException("No session is open")
 
     /**
      * The router is refusing logins after too many failures.
@@ -70,4 +86,18 @@ sealed class RouterUnavailableException(
     /** The router answered something the client cannot use. */
     class UnexpectedResponse(cause: Throwable? = null) :
         RouterUnavailableException("The router returned an unexpected response", cause)
+
+    /**
+     * Le réseau local est bloqué par l'autorisation Android absente.
+     *
+     * Sur Android 17+ (API 37, cible 37+), l'accès au réseau local exige
+     * `ACCESS_LOCAL_NETWORK`. Sans elle, le système bloque les sockets TCP
+     * (timeout générique). Cette exception représente **cette cause
+     * précise** : elle ne doit être posée qu'après vérification réelle de
+     * l'état de la permission, jamais pour un timeout sans preuve.
+     *
+     * Elle **conserve la session** : elle n'est jamais un expiry.
+     */
+    class LocalNetworkPermissionDenied(cause: Throwable? = null) :
+        RouterUnavailableException("L'autorisation d'accès au réseau local est requise", cause)
 }

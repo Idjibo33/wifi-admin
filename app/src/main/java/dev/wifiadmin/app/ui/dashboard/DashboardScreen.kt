@@ -1,46 +1,74 @@
 package dev.wifiadmin.app.ui.dashboard
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lan
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.wifiadmin.app.data.LocalNetworkPermissionState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.wifiadmin.app.ui.components.AppTopBar
+import dev.wifiadmin.app.ui.components.BandDistributionBar
+import dev.wifiadmin.app.ui.components.CachedDataBanner
 import dev.wifiadmin.app.ui.components.ErrorState
+import dev.wifiadmin.app.ui.components.GlassBackdrop
+import dev.wifiadmin.app.ui.components.GlassPill
+import dev.wifiadmin.app.ui.components.GlassSurface
+import dev.wifiadmin.app.ui.components.GlassTier
 import dev.wifiadmin.app.ui.components.LoadingState
+import dev.wifiadmin.app.ui.components.ScreenContent
+import dev.wifiadmin.app.ui.components.StaleDataReason
 import dev.wifiadmin.app.ui.components.StatCard
+import dev.wifiadmin.app.ui.components.VpnNoticeCard
+import dev.wifiadmin.app.ui.components.formatSnapshotDate
+import dev.wifiadmin.app.ui.components.rememberFadeMillis
+import dev.wifiadmin.app.ui.theme.WifiAdminGlass
 import dev.wifiadmin.app.ui.theme.WifiAdminTheme
+import dev.wifiadmin.app.ui.theme.WifiDims
+import dev.wifiadmin.app.ui.theme.WifiMotion
 import dev.wifiadmin.router.DevicePresence
 import dev.wifiadmin.router.DeviceSignal
 import dev.wifiadmin.router.DeviceSnapshot
@@ -48,247 +76,311 @@ import dev.wifiadmin.router.RouterDevice
 import dev.wifiadmin.router.WifiBand
 
 /**
- * The dashboard.
+ * The home dashboard.
  *
- * It shows a summary of what the router reported during the last poll. Every
- * number comes from the runtime snapshot; nothing here is a constant.
+ * Presents a clear, single-hero overview of the ZLT router snapshot over
+ * [GlassBackdrop]: freshness in the top bar, active device hero card, three
+ * quick counters, proportional 2.4 / 5 GHz band distribution, diagnostics
+ * shortcut, and collapsible firmware note.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     viewModel: DashboardViewModel,
-    modifier: Modifier = Modifier
+    onSeeActives: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    localNetworkPermissionState: LocalNetworkPermissionState? = null,
+    onRequestLocalNetworkPermission: (() -> Unit)? = null,
+    onOpenAppSettings: (() -> Unit)? = null,
+    vpnPresent: Boolean = false,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text("Tableau de bord") },
-                actions = {
-                    IconButton(
-                        onClick = viewModel::refresh,
-                        enabled = !state.isRefreshing
-                    ) {
-                        if (state.isRefreshing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
-                            )
+    LifecycleStartEffect(Unit) {
+        viewModel.startPolling()
+        onStopOrDispose { viewModel.stopPolling() }
+    }
+
+    val subtitle = dashboardSubtitle(state)
+    val topBarHaze = androidx.compose.runtime.remember { HazeState() }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        ScreenContent(
+            isFirstLoad = state.isFirstLoad,
+            isFatalError = state.isFatalError,
+            onRetry = viewModel::refresh,
+            errorMessage = state.errorMessage,
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(topBarHaze),
+        ) {
+            DashboardContent(
+                state = state,
+                onSeeActives = onSeeActives,
+                localNetworkPermissionState = localNetworkPermissionState,
+                onRequestLocalNetworkPermission = onRequestLocalNetworkPermission,
+                onOpenAppSettings = onOpenAppSettings,
+                vpnPresent = vpnPresent,
+            )
+        }
+        AppTopBar(
+            title = "Accueil",
+            subtitle = subtitle,
+            isRefreshing = state.isRefreshing,
+            isLoadingWithData = state.isLoading && state.snapshot != null,
+            onRefresh = viewModel::refresh,
+            hazeState = topBarHaze,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+    }
+}
+
+private fun dashboardSubtitle(state: DashboardUiState): String? {
+    val date = formatSnapshotDate(state.lastRefreshMillis) ?: return null
+    val mode = if (state.isFromCache) "en cache" else "en direct"
+    return "Lecture $date · $mode"
+}
+
+/** The body of the dashboard: the counters and the band distribution. */
+@Composable
+internal fun DashboardContent(
+    state: DashboardUiState,
+    onSeeActives: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    localNetworkPermissionState: LocalNetworkPermissionState? = null,
+    onRequestLocalNetworkPermission: (() -> Unit)? = null,
+    onOpenAppSettings: (() -> Unit)? = null,
+    vpnPresent: Boolean = false,
+) {
+    val snapshot = state.snapshot
+    val glass = WifiAdminGlass.colors
+
+    val topBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 72.dp
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = WifiDims.Space4,
+            top = topBarInset,
+            end = WifiDims.Space4,
+            bottom = WifiDims.FloatingNavBottomInset,
+        ),
+        verticalArrangement = Arrangement.spacedBy(WifiDims.Space3),
+    ) {
+        if (state.hasStaleData) {
+            item(key = "data-freshness", contentType = "banner") {
+                state.staleDataReason?.let { reason ->
+                    val isPermission = reason == StaleDataReason.PERMISSION_DENIED
+                    CachedDataBanner(
+                        capturedAtMillis = state.lastRefreshMillis,
+                        reason = reason,
+                        detail = state.errorMessage,
+                        actions = if (isPermission) {
+                            {
+                                Row(horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2)) {
+                                    if (localNetworkPermissionState?.canAskAgain == true &&
+                                        onRequestLocalNetworkPermission != null
+                                    ) {
+                                        Button(
+                                            onClick = onRequestLocalNetworkPermission,
+                                            modifier = Modifier
+                                                .heightIn(min = WifiDims.TouchMin)
+                                                .testTag("dashboard_permission_allow"),
+                                        ) {
+                                            Text("Autoriser l'accès")
+                                        }
+                                    }
+                                    if (onOpenAppSettings != null) {
+                                        TextButton(
+                                            onClick = onOpenAppSettings,
+                                            modifier = Modifier
+                                                .heightIn(min = WifiDims.TouchMin)
+                                                .testTag("dashboard_permission_settings"),
+                                        ) {
+                                            Text("Ouvrir les paramètres")
+                                        }
+                                    }
+                                }
+                            }
                         } else {
+                            null
+                        },
+                    )
+                }
+            }
+        }
+
+        // Indication prudente VPN (désormais réellement dépliable).
+        if (vpnPresent && state.errorMessage != null &&
+            state.staleDataReason == StaleDataReason.SYNC_FAILED
+        ) {
+            item(key = "vpn-hint", contentType = "vpn") {
+                VpnNoticeCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboard_vpn_hint"),
+                )
+            }
+        }
+
+        // Single tinted Glass Hero
+        item(key = "hero", contentType = "hero") {
+            val total = snapshot?.devices?.size ?: 0
+            val active = snapshot?.activeCount ?: 0
+            GlassSurface(
+                tier = GlassTier.Tinted,
+                shape = RoundedCornerShape(WifiDims.RadiusHero),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(WifiDims.Space5),
+                    verticalArrangement = Arrangement.spacedBy(WifiDims.Space3),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (state.isFromCache) "Dernière lecture connue" else "Réseau local",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        GlassPill(
+                            text = if (state.isFromCache) "En cache" else "En direct",
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            iconTint = if (state.isFromCache) glass.signalMedium else glass.signalGood,
+                            icon = Icons.Default.Wifi,
+                        )
+                    }
+
+                    val counterMs = rememberFadeMillis(WifiMotion.DurationShort)
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2),
+                    ) {
+                        AnimatedContent(
+                            targetState = active,
+                            transitionSpec = {
+                                (fadeIn(tween(counterMs, easing = WifiMotion.DecelerateEasing)) +
+                                    slideInVertically(tween(counterMs, easing = WifiMotion.DecelerateEasing)) { it / 4 }) togetherWith
+                                    (fadeOut(tween(counterMs, easing = WifiMotion.ExitEasing)) +
+                                        slideOutVertically(tween(counterMs, easing = WifiMotion.ExitEasing)) { -it / 4 }) using
+                                    SizeTransform(clip = false) { _, _ ->
+                                        tween(counterMs, easing = WifiMotion.StandardEasing)
+                                    }
+                            },
+                            label = "HeroActiveCounter",
+                        ) { count ->
+                            Text(
+                                text = count.toString(),
+                                style = MaterialTheme.typography.displayLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Text(
+                            text = "actifs sur $total connus",
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+
+                    Text(
+                        text = when {
+                            total == 0 -> "Aucun appareil signalé par le routeur."
+                            state.isFromCache -> formatSnapshotDate(state.lastRefreshMillis)?.let { date ->
+                                "Données en cache — actualisées le $date."
+                            } ?: "Données en cache."
+                            else -> "Dernière lecture : ${formatLastRefresh(state.lastRefreshMillis) ?: "—"}"
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    if (onSeeActives != null && active > 0) {
+                        FilledTonalButton(
+                            onClick = onSeeActives,
+                            shape = RoundedCornerShape(WifiDims.RadiusMd),
+                            modifier = Modifier.heightIn(min = WifiDims.TouchMin),
+                        ) {
+                            Text("Voir les appareils ($active actifs)")
+                            Spacer(Modifier.width(WifiDims.Space2))
                             Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Actualiser"
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
                 }
-            )
-        }
-    ) { innerPadding ->
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .padding(innerPadding)) {
-            when {
-                state.isFirstLoad -> LoadingState(
-                    message = "Connexion au routeur…",
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                state.isFatalError -> ErrorState(
-                    title = "Lecture impossible",
-                    message = state.errorMessage
-                        ?: "Le routeur n'a pas répondu.",
-                    modifier = Modifier.fillMaxSize(),
-                    onRetry = viewModel::refresh
-                )
-
-                else -> DashboardContent(state = state)
             }
         }
-    }
-}
 
-/** The body of the dashboard: the counters and the explanations. */
-@Composable
-private fun DashboardContent(
-    state: DashboardUiState,
-    modifier: Modifier = Modifier
-) {
-    val snapshot = state.snapshot
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item(key = "summary") {
-            Text(
-                text = "Appareils connus du routeur",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-
-        item(key = "counters") {
-            val total = snapshot?.devices?.size ?: 0
+        // Three equal counters
+        item(key = "counters", contentType = "counters") {
             val active = snapshot?.activeCount ?: 0
             val cabled = snapshot?.cabledCount ?: 0
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatCard(
-                        label = "Total",
-                        value = total.toString(),
-                        icon = Icons.Default.Devices,
-                        modifier = Modifier.weight(1f),
-                        accent = true
-                    )
-                    StatCard(
-                        label = "Wi-Fi actif",
-                        value = active.toString(),
-                        icon = Icons.Default.Wifi,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatCard(
-                        label = "Filaire",
-                        value = cabled.toString(),
-                        icon = Icons.Default.Lan,
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatCard(
-                        label = "2,4 GHz",
-                        value = state.band24Count.toString(),
-                        icon = Icons.Default.Wifi,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatCard(
-                        label = "5 GHz",
-                        value = state.band5Count.toString(),
-                        icon = Icons.Default.Wifi,
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatCard(
-                        label = "Périmés",
-                        value = (snapshot?.staleCount ?: 0).toString(),
-                        icon = Icons.Default.Router,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(WifiDims.Space2)) {
+                StatCard(
+                    label = if (state.isFromCache) "Wi-Fi" else "Actifs",
+                    value = active.toString(),
+                    icon = Icons.Default.Wifi,
+                    modifier = Modifier.weight(1f),
+                    onClick = onSeeActives,
+                )
+                StatCard(
+                    label = "Filaire",
+                    value = cabled.toString(),
+                    icon = Icons.Default.Lan,
+                    modifier = Modifier.weight(1f),
+                    onClick = onSeeActives,
+                )
+                StatCard(
+                    label = "Précédents",
+                    value = (snapshot?.staleCount ?: 0).toString(),
+                    icon = Icons.Default.History,
+                    modifier = Modifier.weight(1f),
+                    onClick = onSeeActives,
+                )
             }
         }
 
-        item(key = "last-refresh") {
-            val formatted = formatLastRefresh(state.lastRefreshMillis)
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                )
+        // Band distribution with proportional visual bar
+        item(key = "bands", contentType = "bands") {
+            GlassSurface(
+                tier = GlassTier.Standard,
+                shape = RoundedCornerShape(WifiDims.RadiusCard),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(WifiDims.Space4),
+                    verticalArrangement = Arrangement.spacedBy(WifiDims.Space3),
                 ) {
                     Text(
-                        text = "Dernière lecture",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Associations par bande",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() },
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = formatted ?: "—",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                    BandDistributionBar(
+                        band24Count = state.band24Count,
+                        band5Count = state.band5Count,
                     )
                 }
             }
         }
-
-        item(key = "mac-filtering") {
-            MacFilteringNotice()
-        }
-    }
-}
-
-/**
- * Explains what the firmware does and does not allow.
- *
- * The router exposes two distinct MAC filtering mechanisms. The Wi-Fi one
- * (cmd 278) is refused by this firmware, so the app cannot filter
- * associations. That is *not* the same thing as blocking Internet access,
- * which is the job of the firewall mechanism: an unknown capability that must
- * not be presented as an available feature.
- */
-@Composable
-private fun MacFilteringNotice(modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Filtrage MAC indisponible",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-
-            Text(
-                text = "Le filtrage MAC Wi-Fi n'est pas disponible sur ce " +
-                    "firmware : la commande est refusée par le routeur. " +
-                    "L'application est donc en lecture seule et ne peut " +
-                    "ni filtrer ni bloquer un appareil.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-
-            Text(
-                text = "À ne pas confondre : « filtrage Wi-Fi indisponible » " +
-                    "signifie que l'appartenance au réseau Wi-Fi ne peut pas " +
-                    "être empêchée. Cela ne dit rien du blocage d'accès à " +
-                    "Internet, qui relève d'un autre mécanisme du routeur " +
-                    "(pare-feu) dont l'effet n'est pas vérifié ici. Un " +
-                    "appareil bloqué côté Internet resterait d'ailleurs " +
-                    "visible et connecté dans cette liste.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-
-            Text(
-                text = "Les états affichés ici décrivent la connectivité " +
-                    "observée, pas une autorisation d'accès au réseau.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
     }
 }
 
 // ---------------------------------------------------------------------------
-// Previews — the data below is fictional and only serves the preview.
+// Previews — fictional data, clearly labelled as demonstration.
 // ---------------------------------------------------------------------------
 
-/** Fictional sample data, used only by the previews. */
 private val sampleSnapshot = DeviceSnapshot(
     devices = listOf(
         RouterDevice(
@@ -300,7 +392,7 @@ private val sampleSnapshot = DeviceSnapshot(
             interfaceName = "wl0",
             leaseExpiry = null,
             ipv6 = null,
-            presence = DevicePresence.ACTIVE
+            presence = DevicePresence.ACTIVE,
         ),
         RouterDevice(
             mac = "aa:bb:cc:dd:ee:02",
@@ -311,7 +403,7 @@ private val sampleSnapshot = DeviceSnapshot(
             interfaceName = "wl1",
             leaseExpiry = null,
             ipv6 = null,
-            presence = DevicePresence.ACTIVE
+            presence = DevicePresence.ACTIVE,
         ),
         RouterDevice(
             mac = "aa:bb:cc:dd:ee:03",
@@ -322,49 +414,104 @@ private val sampleSnapshot = DeviceSnapshot(
             interfaceName = "lan",
             leaseExpiry = null,
             ipv6 = null,
-            presence = DevicePresence.CABLED
-        )
+            presence = DevicePresence.CABLED,
+        ),
+        RouterDevice(
+            mac = "aa:bb:cc:dd:ee:04",
+            ip = "192.168.1.13",
+            name = "sample-ordinateur",
+            bands = setOf(WifiBand.BAND_2_4_GHZ, WifiBand.BAND_5_GHZ),
+            signal = DeviceSignal(rssiDbm = -62, txRateMbps = "144", rxRateMbps = "130", ssid = null),
+            interfaceName = "wl0",
+            leaseExpiry = null,
+            ipv6 = null,
+            presence = DevicePresence.ACTIVE,
+        ),
     ),
-    capturedAtMillis = 1_700_000_000_000L
+    capturedAtMillis = 1_700_000_000_000L,
 )
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, name = "Dashboard — clair")
 @Composable
 private fun DashboardContentPreview() {
-    WifiAdminTheme {
-        DashboardContent(
-            state = DashboardUiState(
-                isLoading = false,
-                snapshot = sampleSnapshot,
-                lastRefreshMillis = sampleSnapshot.capturedAtMillis,
-                errorMessage = null,
-                isRefreshing = false
-            ),
-            modifier = Modifier.fillMaxSize()
-        )
+    WifiAdminTheme(darkTheme = false, dynamicColor = false) {
+        GlassBackdrop {
+            DashboardContent(
+                state = DashboardUiState(
+                    isLoading = false,
+                    snapshot = sampleSnapshot,
+                    lastRefreshMillis = sampleSnapshot.capturedAtMillis,
+                    errorMessage = null,
+                    isRefreshing = false,
+                ),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Dashboard — sombre")
+@Composable
+private fun DashboardDarkPreview() {
+    WifiAdminTheme(darkTheme = true, dynamicColor = false) {
+        GlassBackdrop {
+            DashboardContent(
+                state = DashboardUiState(
+                    isLoading = false,
+                    snapshot = sampleSnapshot,
+                    lastRefreshMillis = sampleSnapshot.capturedAtMillis,
+                    errorMessage = null,
+                    isRefreshing = false,
+                ),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, fontScale = 1.3f, widthDp = 360)
+@Composable
+private fun DashboardLargeFontPreview() {
+    WifiAdminTheme(darkTheme = false, dynamicColor = false) {
+        GlassBackdrop {
+            DashboardContent(
+                state = DashboardUiState(
+                    isLoading = false,
+                    snapshot = sampleSnapshot,
+                    lastRefreshMillis = sampleSnapshot.capturedAtMillis,
+                    isFromCache = true,
+                    hasSnapshot = true,
+                ),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun DashboardLoadingPreview() {
-    WifiAdminTheme {
-        LoadingState(
-            message = "Connexion au routeur…",
-            modifier = Modifier.fillMaxSize()
-        )
+    WifiAdminTheme(darkTheme = false, dynamicColor = false) {
+        GlassBackdrop {
+            LoadingState(
+                message = "Connexion au routeur…",
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun DashboardErrorPreview() {
-    WifiAdminTheme {
-        ErrorState(
-            title = "Lecture impossible",
-            message = "Le routeur n'a pas répondu.",
-            modifier = Modifier.fillMaxSize(),
-            onRetry = {}
-        )
+    WifiAdminTheme(darkTheme = false, dynamicColor = false) {
+        GlassBackdrop {
+            ErrorState(
+                title = "Lecture impossible",
+                message = "Le routeur n'a pas répondu.",
+                modifier = Modifier.fillMaxSize(),
+                onRetry = {},
+            )
+        }
     }
 }
